@@ -458,6 +458,42 @@ async function handle(req, res) {
     return;
   }
 
+  /* ---------------- пополнение звёзд бота ----------------
+     Бот оплачивает подарки своими звёздами, а пополнить их можно только
+     оплатой счёта в Stars. Счёт выставляем сами: открываешь ссылку в
+     Телеграме, платишь своими звёздами — они падают на баланс бота.
+     Ручки закрыты секретом в пути: /api/topup/<секрет>?n=100 */
+  if (url.pathname.indexOf('/api/topup') === 0 || url.pathname.indexOf('/api/stars') === 0) {
+    const admin = process.env.ADMIN_SECRET || AD_SECRET;
+    if (!admin) { send(res, 503, { error: 'задай AD_SECRET или ADMIN_SECRET на сервере' }); return; }
+    const parts = url.pathname.split('/').filter(Boolean);      /* api, topup|stars, секрет */
+    const given = parts[2] || url.searchParams.get('s') || '';
+    if (given !== admin) { send(res, 401, { error: 'нет доступа' }); return; }
+
+    if (parts[1] === 'stars') {
+      try { send(res, 200, await tg('getMyStarBalance', {})); }
+      catch (e) { send(res, 502, { error: e.message }); }
+      return;
+    }
+
+    const n = Math.max(1, Math.min(10000, Number(url.searchParams.get('n') || 100) || 100));
+    try {
+      const link = await tg('createInvoiceLink', {
+        title: 'BURST · звезды для подарков',
+        description: 'Пополнение баланса бота на ' + n + ' ⭐',
+        payload: 'topup:' + n + ':' + Date.now(),
+        provider_token: '',
+        currency: 'XTR',
+        prices: [{ label: n + ' ⭐', amount: n }],
+      });
+      send(res, 200, { ok: true, stars: n, url: link });
+    } catch (e) {
+      send(res, 502, { error: 'телеграм не дал счёт: ' + e.message });
+    }
+    return;
+  }
+
+
   if (url.pathname === '/api/balance') {
     const user = validateInit(url.searchParams.get('initData') || '', 3600);
     if (!user) { send(res, 401, { error: 'bad initData' }); return; }
