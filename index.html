@@ -1075,7 +1075,7 @@ body::after{
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v33</div>
+    <div class="ver" id="ver">v34</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -1135,10 +1135,9 @@ body::after{
       <div class="rw-row" id="rw-stars"><span data-i18n="res.starAward"></span><b id="res-stars">—</b></div>
     </div>
 
-    <button class="cta" id="res-continue" data-i18n="res.cont"></button>
+    <button class="cta" id="res-ad" data-i18n="res.adBoth"></button>
     <button class="cta" id="res-next" data-i18n="res.next"></button>
     <button class="ghost-btn" id="res-share" data-i18n="res.share"></button>
-    <button class="ghost-btn small" id="res-ad" data-i18n="res.adStarBtn"></button>
     <button class="ghost-btn" id="res-menu" data-i18n="res.menu"></button>
   </section>
 
@@ -2258,6 +2257,25 @@ window.I18N_LANGS = [
     ru: { 'res.cont': '📺 ПРОДОЛЖИТЬ · +{n} сек', 'toast.cont': 'ещё {n} секунд' },
     en: { 'res.cont': '📺 CONTINUE · +{n} sec', 'toast.cont': '+{n} sec' },
     es: { 'res.cont': '📺 CONTINUAR · +{n} s', 'toast.cont': '+{n} s' },
+  };
+  for (const l in add) if (window.I18N[l]) Object.assign(window.I18N[l], add[l]);
+})();
+
+/* ---------- v34: одна кнопка рекламы — показ, звезда и продолжение ---------- */
+;(function () {
+  const add = {
+    ru: {
+      'res.adBoth': '📺 РЕКЛАМА · +{n} сек · ⭐ {a}/{b}',
+      'toast.adView': 'показ засчитан · до звезды {a}',
+    },
+    en: {
+      'res.adBoth': '📺 WATCH AD · +{n} sec · ⭐ {a}/{b}',
+      'toast.adView': 'view counted · {a} to a star',
+    },
+    es: {
+      'res.adBoth': '📺 ANUNCIO · +{n} s · ⭐ {a}/{b}',
+      'toast.adView': 'visto · faltan {a}',
+    },
   };
   for (const l in add) if (window.I18N[l]) Object.assign(window.I18N[l], add[l]);
 })();
@@ -3524,10 +3542,14 @@ function loadAdSdk(cb) {
   (document.head || document.documentElement).appendChild(s);
 }
 
-function watchAd(cb) {
+function watchAd(cb, fail) {
   const C = window.Adsgram;
+  const bad = msg => {
+    if (typeof fail === 'function') { try { fail(); } catch (e) {} }
+    toast(msg);
+  };
   if (AD_BLOCK_ID && !C && adSdkState !== 3) {
-    loadAdSdk(ok => { if (ok) watchAd(cb); else toast(t('ads.none')); });
+    loadAdSdk(ok => { if (ok) watchAd(cb, fail); else bad(t('ads.none')); });
     return;
   }
   if (AD_BLOCK_ID && C && typeof C.init === 'function') {
@@ -3535,8 +3557,8 @@ function watchAd(cb) {
       const ctrl = C.init({ blockId: AD_BLOCK_ID });
       ctrl.show().then(res => {
         if (res && res.done) cb();
-        else toast(t('ads.skip'));
-      }).catch(() => toast(t('ads.skip')));
+        else bad(t('ads.skip'));
+      }).catch(() => bad(t('ads.skip')));
       return;
     } catch (e) { /* ниже честно скажем, что показать не смогли */ }
   }
@@ -3546,13 +3568,12 @@ function watchAd(cb) {
     return;
   }
   /* рекламы нет — значит и звезды нет */
-  toast(t('ads.none'));
+  bad(t('ads.none'));
 }
 
-/* один показ за раунд: игрок сам решает, платить временем за звезду или нет */
+/* один показ за раунд: считает показ в копилку звёзд */
 function adStar() {
   if (adUsed || !lastResult) return false;
-  if ((lastResult.score || 0) < AD_GATE_SCORE) return false;
   adUsed = true;
   countAdView();
   save();
@@ -3592,12 +3613,26 @@ function resumeRun(sec) {
   return true;
 }
 
-function adContinue() {
-  if (!canContinue()) return false;
-  const btn = $('#res-continue');
+/* Единственная кнопка рекламы на итогах: один показ делает всё сразу —
+   засчитывается в копилку звёзд и, если продолжение ещё не тратилось,
+   возвращает игрока в тот же раунд с сохранённым счётом. */
+let pendingAd = false;
+
+function adResultAd() {
+  if (adUsed || cur !== 'result' || !lastResult) return false;
+  if (pendingAd) return false;
+  pendingAd = true;
+  const btn = $('#res-ad');
   if (btn) btn.disabled = true;
   watchAd(() => {
-    if (!resumeRun(CONTINUE_SEC)) toast(t('ads.skip'));
+    pendingAd = false;
+    adStar();                       /* +1 показ к звезде */
+    if (!run.contUsed) { resumeRun(CONTINUE_SEC); return; }
+    paintAdTokens();
+    toast(t('toast.adView', { a: adProgress().left }));
+  }, () => {
+    pendingAd = false;
+    if (btn) btn.disabled = false;
   });
   return true;
 }
@@ -3623,13 +3658,11 @@ function countAdView() {
 function paintAdTokens() {
   const ad = $('#res-ad');
   if (!ad) return;
-  const score = (lastResult && lastResult.score) || 0;
-  if (score < AD_GATE_SCORE) {
-    ad.textContent = t('res.adLocked', { n: fmt(AD_GATE_SCORE) });
-    return;
-  }
   const p = adProgress();
-  ad.textContent = t('res.adStarBtn', { a: p.left, b: p.total });
+  /* одна кнопка на всё: показ + продолжение + копилка звёзд */
+  ad.textContent = run.contUsed
+    ? t('res.adStarBtn', { a: p.left, b: p.total })
+    : t('res.adBoth', { n: CONTINUE_SEC, a: p.left, b: p.total });
 }
 
 function adProgress() {
@@ -4433,17 +4466,10 @@ function showResult(r, silent) {
   }
 
   const ad = $('#res-ad');
+  /* одна кнопка рекламы: показ копит звёзды и возвращает в раунд */
   if (ad) {
-    ad.disabled = (r.score || 0) < AD_GATE_SCORE;
+    ad.disabled = !!adUsed;
     paintAdTokens();
-  }
-
-  /* «продолжить за рекламу»: один раз за раунд, дальше кнопка уходит */
-  const cont = $('#res-continue');
-  if (cont) {
-    cont.textContent = t('res.cont', { n: CONTINUE_SEC });
-    cont.disabled = !!run.contUsed;
-    cont.classList.toggle('hidden', !!run.contUsed);
   }
 
   if (!silent) show('result');
@@ -4668,7 +4694,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v33';
+const BUILD = 'v34';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -4753,13 +4779,10 @@ function bind() {
   }
 
   on('#res-share', shareResult);
-  on('#res-continue', () => adContinue());
+
   on('#res-next', startRun);
   on('#res-menu', () => show('menu'));
-  on('#res-ad', () => {
-    if (adUsed) return;
-    watchAd(() => adStar());
-  });
+  on('#res-ad', () => adResultAd());
 
   on('#store-back', () => show('menu'));
   on('#store-demo', () => {
@@ -4881,7 +4904,7 @@ window.__PLOP__ = {
   storeTab: () => storeTab,
   renderSettings, setSound, setVibro, resetProgress,
   soundState: () => S.sound !== false, vibroState: () => S.vibro !== false,
-  watchAd, adStar, adContinue, canContinue, resumeRun, CONTINUE_SEC: () => CONTINUE_SEC, claimOffer, offerState, OFFERS, AD_VIEW_USD,
+  watchAd, adStar, adResultAd, canContinue, resumeRun, CONTINUE_SEC: () => CONTINUE_SEC, claimOffer, offerState, OFFERS, AD_VIEW_USD,
   applyStartParam, partnerLink, genCode, REF_BONUS, REF_PERCENT: () => REF_PERCENT,
   PARTNER_VIEWS: () => partnerViews(), NET_PER_VIEW: () => netPerView(), STAR_USD, renderPartner, loadBoard,
   PASS_LEVELS: () => PASS_LEVELS, PASS_XP: () => PASS_XP, PASS_TRACK,
