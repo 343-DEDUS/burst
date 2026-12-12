@@ -1075,7 +1075,7 @@ body::after{
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v32</div>
+    <div class="ver" id="ver">v33</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -1135,6 +1135,7 @@ body::after{
       <div class="rw-row" id="rw-stars"><span data-i18n="res.starAward"></span><b id="res-stars">—</b></div>
     </div>
 
+    <button class="cta" id="res-continue" data-i18n="res.cont"></button>
     <button class="cta" id="res-next" data-i18n="res.next"></button>
     <button class="ghost-btn" id="res-share" data-i18n="res.share"></button>
     <button class="ghost-btn small" id="res-ad" data-i18n="res.adStarBtn"></button>
@@ -2251,6 +2252,16 @@ window.I18N_LANGS = [
   for (const l in add) if (window.I18N[l]) Object.assign(window.I18N[l], add[l]);
 })();
 
+/* ---------- v33: продолжение за рекламу ---------- */
+;(function () {
+  const add = {
+    ru: { 'res.cont': '📺 ПРОДОЛЖИТЬ · +{n} сек', 'toast.cont': 'ещё {n} секунд' },
+    en: { 'res.cont': '📺 CONTINUE · +{n} sec', 'toast.cont': '+{n} sec' },
+    es: { 'res.cont': '📺 CONTINUAR · +{n} s', 'toast.cont': '+{n} s' },
+  };
+  for (const l in add) if (window.I18N[l]) Object.assign(window.I18N[l], add[l]);
+})();
+
 </script>
 <script>
 'use strict';
@@ -2260,6 +2271,8 @@ window.I18N_LANGS = [
 const COLS = 7, ROWS = 8, NCOL = 5, TOTAL = COLS * ROWS;
 const MAX_COLORS = 5;
 const REVIVES = 1;
+/* сколько секунд возвращается за просмотр рекламы на экране итогов */
+const CONTINUE_SEC = 15;
 /* время — главный ресурс раунда: убывает всегда, прибавляется за размер группы.
    группа из 3 не окупает себя, из 4 — держит, из 5+ — продлевает игру.
    поэтому раунд можно тянуть бесконечно, но нельзя прощать медленную игру */
@@ -2361,10 +2374,16 @@ function t(key, vars) {
   return s;
 }
 
-/* язык интерфейса больше не подстраивается под систему: по умолчанию
-   английский, остальное игрок выбирает сам в настройках */
+/* язык интерфейса подстраивается под систему и Телеграм, но выбор игрока в
+   настройках всегда важнее: сохранённый язык сюда не пускаем */
 function detectLang() {
-  return 'en';
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const code = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code)
+      || (typeof navigator !== 'undefined' && navigator.language) || 'en';
+    const two = String(code).slice(0, 2).toLowerCase();
+    return LANGS.indexOf(two) >= 0 ? two : 'en';
+  } catch (e) { return 'en'; }
 }
 
 function applyI18n() {
@@ -3545,6 +3564,44 @@ function adStar() {
   return true;
 }
 
+/* ---------------- продолжение за рекламу ----------------
+   Как в Block Blast: проиграл — посмотрел рекламу — вернулся в тот же раунд
+   со своим счётом. Один раз за раунд, иначе таймер можно крутить бесконечно
+   и звёзды за очки польются бесплатно. */
+
+function canContinue() {
+  return cur === 'result' && !run.contUsed && !!lastResult;
+}
+
+function resumeRun(sec) {
+  const add = clamp(Number(sec) || CONTINUE_SEC, 1, TIME_CAP);
+  run.contUsed = 1;
+  run.busy = false;
+  paused = false;
+  lastSec = 99;
+  run.tEnd = 0;
+  run.time = add;
+  show('game');
+  setTime(add);
+  paintTime();
+  paintRevives();
+  flashTime();
+  beep(680, 0.12, 'sine', 0.04);
+  haptic(30);
+  toast(t('toast.cont', { n: Math.round(add) }));
+  return true;
+}
+
+function adContinue() {
+  if (!canContinue()) return false;
+  const btn = $('#res-continue');
+  if (btn) btn.disabled = true;
+  watchAd(() => {
+    if (!resumeRun(CONTINUE_SEC)) toast(t('ads.skip'));
+  });
+  return true;
+}
+
 /* ---------------- жетоны: реклама ↔ звезда ----------------
    Одна звезда стоит нам ~1.18 ₽, один показ рекламы приносит ~0.08 ₽
    при eCPM $1. Поэтому звезда выдаётся за ADS_PER_STAR показов, а не за очки:
@@ -3637,20 +3694,25 @@ function endRun() {
   const pct = Math.round((cleared / TOTAL) * 100);
   const rank = rankOf(pct);
 
-  S.runs += 1;
-  S.total += run.score;
+  /* раунд мог продолжиться за рекламу: в статистику идёт только прирост,
+     иначе второй экран итогов засчитал бы те же очки дважды */
+  const countedBefore = Number(run.counted) || 0;
+  const gained = Math.max(0, run.score - countedBefore);
+  run.counted = run.score;
+
+  if (!run.runCounted) { run.runCounted = 1; S.runs += 1; rememberRun(run.score); }
+  S.total += gained;
   if (run.score > S.best) S.best = run.score;
-  rememberRun(run.score);
   if (rank === 'S') S.season.s += 1;
   if (perfect) S.season.perfect += 1;
   S.season.w = weekIndex();
 
   const before = S.shards || 0;
-  S.shards = Math.min(SHARD_CAP, before + Math.max(1, Math.round(run.score / 1000)));
+  S.shards = Math.min(SHARD_CAP, before + Math.max(1, Math.round(gained / 1000)));
   const shardsGained = S.shards - before;
 
   const passNow = ensurePass();
-  passNow.xp += Math.max(1, Math.round(run.score / 60));
+  passNow.xp += Math.max(1, Math.round(gained / 60));
   passNow.best = Math.max(passNow.best || 0, run.score);
 
   const streak = bumpStreak();
@@ -4376,12 +4438,20 @@ function showResult(r, silent) {
     paintAdTokens();
   }
 
+  /* «продолжить за рекламу»: один раз за раунд, дальше кнопка уходит */
+  const cont = $('#res-continue');
+  if (cont) {
+    cont.textContent = t('res.cont', { n: CONTINUE_SEC });
+    cont.disabled = !!run.contUsed;
+    cont.classList.toggle('hidden', !!run.contUsed);
+  }
+
   if (!silent) show('result');
 }
 
 /* ---------------- заход ---------------- */
 function startRun() {
-  run = { score: 0, chain: 1, chainAt: 0, busy: false, perk: null, event: currentEvent(), perfect: false, pops: 0, revives: REVIVES, time: RUN_TIME, tEnd: 0, tStart: 0 };
+  run = { score: 0, chain: 1, chainAt: 0, busy: false, perk: null, event: currentEvent(), perfect: false, pops: 0, revives: REVIVES, time: RUN_TIME, tEnd: 0, tStart: 0, contUsed: 0, counted: 0, runCounted: 0 };
   lastSync = 0;
   lastSec = 99;
   paused = false;
@@ -4598,7 +4668,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v32';
+const BUILD = 'v33';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -4683,6 +4753,7 @@ function bind() {
   }
 
   on('#res-share', shareResult);
+  on('#res-continue', () => adContinue());
   on('#res-next', startRun);
   on('#res-menu', () => show('menu'));
   on('#res-ad', () => {
@@ -4810,7 +4881,7 @@ window.__PLOP__ = {
   storeTab: () => storeTab,
   renderSettings, setSound, setVibro, resetProgress,
   soundState: () => S.sound !== false, vibroState: () => S.vibro !== false,
-  watchAd, adStar, claimOffer, offerState, OFFERS, AD_VIEW_USD,
+  watchAd, adStar, adContinue, canContinue, resumeRun, CONTINUE_SEC: () => CONTINUE_SEC, claimOffer, offerState, OFFERS, AD_VIEW_USD,
   applyStartParam, partnerLink, genCode, REF_BONUS, REF_PERCENT: () => REF_PERCENT,
   PARTNER_VIEWS: () => partnerViews(), NET_PER_VIEW: () => netPerView(), STAR_USD, renderPartner, loadBoard,
   PASS_LEVELS: () => PASS_LEVELS, PASS_XP: () => PASS_XP, PASS_TRACK,
@@ -4845,7 +4916,7 @@ window.__PLOP__ = {
     (cells || []).forEach(([r, c]) => { if (gold[r]) gold[r][c] = true; });
   },
   setState: patch => { Object.assign(S, patch); },
-  resetRun: () => { run = { score: 0, chain: 1, chainAt: 0, busy: false, perk: null, event: currentEvent(), perfect: false, pops: 0, revives: REVIVES, time: RUN_TIME, tEnd: 0, tStart: 0 }; },
+  resetRun: () => { run = { score: 0, chain: 1, chainAt: 0, busy: false, perk: null, event: currentEvent(), perfect: false, pops: 0, revives: REVIVES, time: RUN_TIME, tEnd: 0, tStart: 0, contUsed: 0, counted: 0, runCounted: 0 }; },
   setChain: (v, active) => { run.chain = v; run.chainAt = performance.now() - (active ? 0 : 60000); },
 };
 
