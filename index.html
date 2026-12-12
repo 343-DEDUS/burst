@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -1075,7 +1075,7 @@ body::after{
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">сборка v31</div>
+    <div class="ver" id="ver">v32</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -2241,6 +2241,16 @@ window.I18N_LANGS = [
   for (const l in add) if (window.I18N[l]) Object.assign(window.I18N[l], add[l]);
 })();
 
+/* ---------- v32: английский по умолчанию, подпись версии без русского ---------- */
+;(function () {
+  const add = {
+    ru: { 'ui.stale': 'старая страница · обнови Ctrl+F5' },
+    en: { 'ui.stale': 'old page · press Ctrl+F5' },
+    es: { 'ui.stale': 'página vieja · pulsa Ctrl+F5' },
+  };
+  for (const l in add) if (window.I18N[l]) Object.assign(window.I18N[l], add[l]);
+})();
+
 </script>
 <script>
 'use strict';
@@ -2334,29 +2344,27 @@ const $ = s => document.querySelector(s);
 const rnd = n => Math.floor(Math.random() * n);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/* ---------------- язык ---------------- */
-const LANGS = ['ru', 'en', 'es'];
-let LANG = 'ru';
+/* ---------------- язык ----------------
+   Игра стартует на английском для всех: это язык витрины. Русский (и
+   испанский) включается в настройках и запоминается в сохранении. */
+const LANGS = ['en', 'ru', 'es'];
+let LANG = 'en';
 
 function t(key, vars) {
   const pack = (window.I18N && window.I18N[LANG]) || {};
   let s = pack[key];
   if (s === undefined) {
-    const ru = (window.I18N && window.I18N.ru) || {};
-    s = ru[key] !== undefined ? ru[key] : key;
+    const en = (window.I18N && window.I18N.en) || {};
+    s = en[key] !== undefined ? en[key] : key;
   }
   if (vars) for (const k in vars) s = s.split('{' + k + '}').join(vars[k]);
   return s;
 }
 
+/* язык интерфейса больше не подстраивается под систему: по умолчанию
+   английский, остальное игрок выбирает сам в настройках */
 function detectLang() {
-  try {
-    const tg = window.Telegram && window.Telegram.WebApp;
-    const code = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code)
-      || (typeof navigator !== 'undefined' && navigator.language) || 'ru';
-    const two = String(code).slice(0, 2).toLowerCase();
-    return LANGS.indexOf(two) >= 0 ? two : 'en';
-  } catch (e) { return 'ru'; }
+  return 'en';
 }
 
 function applyI18n() {
@@ -4590,7 +4598,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v31';
+const BUILD = 'v32';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -4599,10 +4607,10 @@ function checkDom() {
   const ver = $('#ver');
   if (ver) {
     if (miss.length) {
-      ver.textContent = 'старая страница · обнови Ctrl+F5 · ' + BUILD;
+      ver.textContent = t('ui.stale') + ' · ' + BUILD;
       ver.style.color = '#fb7185';
     } else {
-      ver.textContent = 'сборка ' + BUILD;
+      ver.textContent = BUILD;
     }
   }
   /* версия видна и в заголовке вкладки */
@@ -4739,7 +4747,7 @@ function boot() {
     tgInit,
     () => {
       LANG = S.lang || detectLang();
-      if (LANGS.indexOf(LANG) < 0) LANG = 'ru';
+      if (LANGS.indexOf(LANG) < 0) LANG = 'en';
     },
     () => applyStartParam(startParam()),
     () => { if (!S.code) { S.code = genCode(); save(); } },
