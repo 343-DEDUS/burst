@@ -1,0 +1,15 @@
+{
+  "name": "burst-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сервер BURST: проверка Telegram-подписи, подарки, звёзды за рекламу",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "selftest": "node server.js --selftest",
+    "catalog": "node server.js --catalog"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
