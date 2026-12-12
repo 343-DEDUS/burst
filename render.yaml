@@ -1,0 +1,27 @@
+# Render: бесплатный сервер для BURST.
+# Кладётся в корень репозитория. Render сам прочитает и создаст сервис.
+services:
+  - type: web
+    name: burst-bot
+    runtime: node
+    plan: free
+    rootDir: plop-bot
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/gifts
+    autoDeploy: true
+    envVars:
+      - key: BOT_TOKEN
+        sync: false          # вписать в панели Render, в репозиторий не попадает
+      - key: BOT_USERNAME
+        value: brust_game_bot
+      - key: APP_ORIGIN
+        value: https://343-dedus.github.io
+      - key: GIFTS_PER_DAY
+        value: "1"
+      - key: GIFTS_TOTAL_PER_DAY
+        value: "1"
+      - key: AD_SECRET
+        sync: false          # секрет постбэка AdsGram, вписать в панели
+      - key: NODE_VERSION
+        value: "20"
