@@ -1000,6 +1000,24 @@ body::after{
   33%{opacity:0;transform:translateY(-6px)}
   100%{opacity:0}
 }
+/* журнал багов: виден только при ?dbg=1 */
+#dbg {
+  position: fixed;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  z-index: 9999;
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 40vh;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .78);
+  color: #fff;
+  font: 10px/1.35 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
 
 </style>
 <style>
@@ -1075,7 +1093,7 @@ body::after{
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v35</div>
+    <div class="ver" id="ver">v37</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -3548,34 +3566,42 @@ function watchAd(cb, fail) {
     if (typeof fail === 'function') { try { fail(); } catch (e) {} }
     toast(msg);
   };
+  dbg('watchAd block=' + AD_BLOCK_ID + ' sdk=' + (!!C) + ' state=' + adSdkState);
   if (AD_BLOCK_ID && !C && adSdkState !== 3) {
-    loadAdSdk(ok => { if (ok) watchAd(cb, fail); else bad(t('ads.none')); });
+    dbg('watchAd: гружу SDK');
+    loadAdSdk(ok => { if (ok) watchAd(cb, fail); else { dbg('watchAd: SDK не загрузился'); bad(t('ads.none')); } });
     return;
   }
   if (AD_BLOCK_ID && C && typeof C.init === 'function') {
     try {
       const ctrl = C.init({ blockId: AD_BLOCK_ID });
+      dbg('watchAd: показываю');
       ctrl.show().then(res => {
+        dbg('watchAd: ответ done=' + (res && res.done));
         if (res && res.done) cb();
         else bad(t('ads.skip'));
-      }).catch(() => bad(t('ads.skip')));
+      }).catch(err => { dbg('watchAd: ошибка показа ' + (err && (err.message || err))); bad(t('ads.skip')); });
       return;
-    } catch (e) { /* ниже честно скажем, что показать не смогли */ }
+    } catch (e) { dbg('watchAd: SDK упал ' + e.message); }
   }
   if (adSim || window.__PLOP_DEV__) {
+    dbg('watchAd: демо-показ');
     toast(t('ads.loading'));
     setTimeout(cb, 900);
     return;
   }
   /* рекламы нет — значит и звезды нет */
+  dbg('watchAd: рекламы нет');
   bad(t('ads.none'));
 }
 
 /* один показ за раунд: считает показ в копилку звёзд */
 function adStar() {
+  dbg('adStar adUsed=' + adUsed);
   if (adUsed || !lastResult) return false;
   adUsed = true;
-  countAdView();
+  const p = countAdView();
+  dbg('adView seen=' + p.seen + ' left=' + p.left + ' stars=' + S.stars);
   save();
   const ad = $('#res-ad');
   if (ad) ad.disabled = true;
@@ -3596,20 +3622,24 @@ function canContinue() {
 
 function resumeRun(sec) {
   const add = clamp(Number(sec) || CONTINUE_SEC, 1, TIME_CAP);
+  /* каждый шаг в своём try: если один не сработал, продолжение всё равно
+     должно случиться, а причина — попасть в журнал */
+  const step = (tag, fn) => { try { fn(); } catch (e) { dbg('resume/' + tag + ': ' + e.message); } };
   run.contUsed = 1;
   run.busy = false;
   paused = false;
   lastSec = 99;
-  run.tEnd = 0;
+  run.tEnd = nowMs() + add * 1000;
   run.time = add;
-  show('game');
-  setTime(add);
-  paintTime();
-  paintRevives();
-  flashTime();
-  beep(680, 0.12, 'sine', 0.04);
-  haptic(30);
-  toast(t('toast.cont', { n: Math.round(add) }));
+  step('show', () => show('game'));
+  step('time', () => { setTime(add); paintTime(); });
+  step('revives', () => paintRevives());
+  step('flash', () => flashTime());
+  step('hud', () => startHud());
+  step('beep', () => beep(680, 0.12, 'sine', 0.04));
+  step('haptic', () => haptic(30));
+  step('toast', () => toast(t('toast.cont', { n: Math.round(add) })));
+  dbg('resume ok t=' + Math.round(timeLeft()) + ' cur=' + cur + ' busy=' + run.busy);
   return true;
 }
 
@@ -3619,20 +3649,24 @@ function resumeRun(sec) {
 let pendingAd = false;
 
 function adResultAd() {
-  if (adUsed || cur !== 'result' || !lastResult) return false;
-  if (pendingAd) return false;
+  dbg('ad-tap cur=' + cur + ' adUsed=' + adUsed + ' contUsed=' + run.contUsed);
+  if (adUsed || cur !== 'result' || !lastResult) { dbg('ad-tap: отказ'); return false; }
+  if (pendingAd) { dbg('ad-tap: показ уже идёт'); return false; }
   pendingAd = true;
   const btn = $('#res-ad');
   if (btn) btn.disabled = true;
   watchAd(() => {
     pendingAd = false;
+    dbg('ad-done, показ засчитан');
     adStar();                       /* +1 показ к звезде */
-    if (!run.contUsed) { resumeRun(CONTINUE_SEC); return; }
+    if (!run.contUsed) { dbg('продолжаю раунд'); resumeRun(CONTINUE_SEC); return; }
+    dbg('продолжение уже израсходовано');
     paintAdTokens();
     toast(t('toast.adView', { a: adProgress().left }));
   }, () => {
     pendingAd = false;
     if (btn) btn.disabled = false;
+    dbg('ad-fail: показа не было');
   });
   return true;
 }
@@ -3717,7 +3751,8 @@ function awardTrophies(result) {
   return got;
 }
 
-function endRun() {
+function endRun(why) {
+  dbg('endRun why=' + (why || '?') + ' score=' + run.score + ' busy=' + run.busy + ' t=' + Math.round(timeLeft() * 10) / 10);
   run.busy = true;
   const cleared = clearedCount();
   const perfect = cleared === TOTAL;
@@ -3793,6 +3828,41 @@ function starAwardProgress() {
 
 /* ---------------- экраны ---------------- */
 const SCREENS = ['menu', 'perks', 'game', 'result', 'store', 'season', 'board', 'partner', 'settings'];
+
+/* ---------------- журнал для поиска багов в живом Телеграме ----------------
+   Открываешь игру с ?dbg=1 — внизу появляется полоска с последними событиями.
+   Если что-то не сработало, по ней видно, на каком шаге всё встало. */
+let DBG_ON = (function () {
+  try { return /[?&]dbg=1/.test(String(window.location && window.location.search || '')) || !!window.__PLOP_DEV__; } catch (e) { return false; }
+})();
+const DBG_LOG = [];
+
+function setDbg(on) {
+  DBG_ON = on === true ? true : !DBG_ON;
+  try { if (!DBG_ON) { const b = $('#dbg'); if (b) b.classList.add('hidden'); } dbg('журнал ' + (DBG_ON ? 'включён' : 'выключен')); } catch (e) {}
+  return DBG_ON;
+}
+
+function dbg(msg) {
+  try {
+    const stamp = new Date().toISOString().slice(11, 19);
+    const line = stamp + ' ' + msg;
+    DBG_LOG.push(line);
+    if (DBG_LOG.length > 60) DBG_LOG.shift();
+    if (!DBG_ON) return;
+    const box = $('#dbg');
+    if (box) {
+      box.textContent = DBG_LOG.slice(-8).join('\n');
+      box.classList.remove('hidden');
+    }
+    if (window.console && console.log) console.log('[burst] ' + line);
+  } catch (e) {}
+}
+
+try {
+  window.addEventListener('error', e => dbg('ERROR ' + (e && e.message) + ' @' + ((e && e.filename) || '') + ':' + ((e && e.lineno) || '')));
+  window.addEventListener('unhandledrejection', e => dbg('REJECT ' + (e && e.reason && (e.reason.message || e.reason))));
+} catch (e) {}
 
 function show(name) {
   cur = name;
@@ -4610,7 +4680,7 @@ function syncTime(dtOverride) {
       lastSec = sec;
       beep(880, 0.05, 'sine', 0.02);
     }
-    if (run.time <= 0) endRun();
+    if (run.time <= 0) endRun('timer');
   } catch (e) {}
 }
 
@@ -4681,9 +4751,14 @@ function startHud() {
     if (cl && cl.addEventListener) {
       cl.addEventListener('animationend', () => {
         if (cur !== 'game') return;
-        const t = setTimeout(() => { if (cur === 'game' && !run.busy) endRun(); }, 60);
+        const left = timeLeft();
+        dbg('clock-end left=' + Math.round(left * 10) / 10 + ' busy=' + run.busy);
+        /* будильник догорел, а время по часам ещё идёт — это старый звонок
+           после продолжения за рекламу, его надо просто перезавести */
+        if (left > 0.4) { armClock(); return; }
+        const t = setTimeout(() => { if (cur === 'game' && !run.busy) endRun('clock'); }, 60);
         if (t && typeof t.unref === 'function') t.unref();
-        if (cur === 'game' && !run.busy) endRun();
+        if (cur === 'game' && !run.busy) endRun('clock');
       });
       /* раз в секунду компоситор сам кричит — перерисовываем цифру */
       cl.addEventListener('animationiteration', () => {
@@ -4694,7 +4769,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v35';
+const BUILD = 'v37';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -4741,6 +4816,25 @@ function tgBack() {
 
 function bind() {
   const on = (sel, fn) => { const el = $(sel); if (el) el.addEventListener('click', fn); };
+
+  /* журнал багов: ссылка с ?startapp=dbg или три тапа по номеру сборки */
+  try {
+    const sp = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe
+      && window.Telegram.WebApp.initDataUnsafe.start_param) || '';
+    if (String(sp).indexOf('dbg') === 0) setDbg(true);
+  } catch (e) {}
+  try {
+    const ver = $('#ver');
+    if (ver && ver.addEventListener) {
+      let taps = 0, last = 0;
+      ver.addEventListener('click', () => {
+        const now = Date.now();
+        taps = (now - last < 900) ? taps + 1 : 1;
+        last = now;
+        if (taps >= 3) { taps = 0; setDbg(); }
+      });
+    }
+  } catch (e) {}
 
   /* демо-звёзды дают только при разработке, иначе это бесплатные деньги */
   const demoBtn = $('#store-demo');
@@ -4904,7 +4998,7 @@ window.__PLOP__ = {
   storeTab: () => storeTab,
   renderSettings, setSound, setVibro, resetProgress,
   soundState: () => S.sound !== false, vibroState: () => S.vibro !== false,
-  watchAd, adStar, adResultAd, canContinue, resumeRun, CONTINUE_SEC: () => CONTINUE_SEC, claimOffer, offerState, OFFERS, AD_VIEW_USD,
+  dbg, setDbg, watchAd, adStar, adResultAd, canContinue, resumeRun, CONTINUE_SEC: () => CONTINUE_SEC, claimOffer, offerState, OFFERS, AD_VIEW_USD,
   applyStartParam, partnerLink, genCode, REF_BONUS, REF_PERCENT: () => REF_PERCENT,
   PARTNER_VIEWS: () => partnerViews(), NET_PER_VIEW: () => netPerView(), STAR_USD, renderPartner, loadBoard,
   PASS_LEVELS: () => PASS_LEVELS, PASS_XP: () => PASS_XP, PASS_TRACK,
@@ -4956,5 +5050,6 @@ window.__PLOP__ = {
     document.head.appendChild(s);
   })();
 </script>
+  <pre id="dbg" class="hidden"></pre>
 </body>
 </html>
