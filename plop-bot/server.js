@@ -60,6 +60,10 @@ const GIFTS_PER_DAY = Number(process.env.GIFTS_PER_DAY || 1);
 /* общий потолок подарков в сутки на весь проект: подарки стоят настоящих
    звёзд бота, поэтому расход ограничен сверху, а не только на игрока */
 const GIFTS_TOTAL_PER_DAY = Number(process.env.GIFTS_TOTAL_PER_DAY || 1);
+/* Пока постбэк рекламы не подключён, звёзды приходят из игры. Доверять им
+   целиком нельзя, поэтому засчитываем не больше потолка: ущерб ограничен
+   одной выдачей в сутки, а после включения постбэка цифра станет точной. */
+const STAR_CLAIM_CAP = Number(process.env.STAR_CLAIM_CAP || 60);
 const APP_ORIGIN = process.env.APP_ORIGIN || '';
 
 const bucket = new Map();
@@ -103,6 +107,21 @@ function pickGift(catalog, goal) {
   const cheaper = pool.filter(g => g.star_count <= goal).sort((a, b) => b.star_count - a.star_count)[0];
   if (cheaper) return cheaper;
   return pool.slice().sort((a, b) => a.star_count - b.star_count)[0];
+}
+
+/* Раскладываем подарки: каждому ключу игры свой подарок Телеграма.
+   Если два подарка стоят одинаково (сердце и тортик по 25 ⭐), берём разные
+   гифты, а не один и тот же дважды. */
+function assignGifts(catalog, list) {
+  const used = new Set();
+  const map = {};
+  for (const it of list) {
+    const goal = it.stars || it.price;
+    const free = catalog.filter(g => g && g.id && !used.has(g.id));
+    const pick = pickGift(free.length ? free : catalog, goal);
+    if (pick) { used.add(pick.id); map[it.k] = pick; }
+  }
+  return map;
 }
 
 async function syncCatalog(quiet) {
@@ -354,11 +373,17 @@ async function handle(req, res) {
 
     /* настоящий подарок и его цену берём из каталога Телеграма, а не из запроса */
     if (!giftCatalog.length) await syncCatalog(true);
-    const real = pickGift(giftCatalog, item.stars || item.price);
+    const real = assignGifts(giftCatalog, items)[item.k];
     if (!real) { send(res, 409, { error: 'бот не видит подарков Телеграма — проверь BOT_TOKEN' }); return; }
 
     const u = ensureUser(user.id);
     const today = dayKey();
+    /* засчитываем запас звёзд из игры, но не больше потолка */
+    const claim = Number(body.stars);
+    if (Number.isFinite(claim) && claim > 0) {
+      const capped = Math.min(Math.floor(claim), STAR_CLAIM_CAP);
+      if (capped > (u.stars || 0)) u.stars = capped;
+    }
     if (u.giftDay !== today) { u.giftDay = today; u.giftCount = 0; }
     if ((u.giftCount || 0) >= GIFTS_PER_DAY) {
       send(res, 429, { error: 'на сегодня хватит: ' + GIFTS_PER_DAY + ' подарок в сутки' }); return;
@@ -396,8 +421,9 @@ async function handle(req, res) {
   /* что сегодня реально можно подарить: игра сверяет витрину с этим списком */
   if (url.pathname === '/api/gifts') {
     if (!giftCatalog.length) await syncCatalog(true);
+    const map = assignGifts(giftCatalog, items);
     const list = items.map(it => {
-      const real = pickGift(giftCatalog, it.stars || it.price);
+      const real = map[it.k];
       return {
         k: it.k,
         name: it.name,
