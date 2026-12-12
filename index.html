@@ -214,7 +214,7 @@ body{
 .cell{
   border-radius:26%;
   background:radial-gradient(circle at 32% 26%,#1b2436,#111823 72%);
-  cursor:pointer;transition:transform .1s;will-change:transform;position:relative;
+  cursor:pointer;transition:transform .1s;position:relative;
 }
 .cell:active{transform:scale(.9)}
 .cell.empty{background:rgba(255,255,255,.02);cursor:default}
@@ -230,7 +230,7 @@ body{
 .cell.pop{animation:pop .23s cubic-bezier(.34,1.56,.64,1) forwards;pointer-events:none;z-index:3}
 @keyframes pop{
   0%{transform:scale(1)}
-  35%{transform:scale(1.28) rotate(4deg);filter:brightness(1.7)}
+  35%{transform:scale(1.28) rotate(4deg)}
   100%{transform:scale(0);opacity:0}
 }
 .cell.in{animation:dropIn .4s cubic-bezier(.34,1.56,.64,1) both;animation-delay:var(--d,0ms)}
@@ -1021,8 +1021,17 @@ body::after{
   white-space: pre-wrap;
   pointer-events: none;
 }
+/* вспышка лопания: белая накладка вместо filter:brightness —
+   анимация opacity рисуется на видеокарте и не перерисовывает клетку */
+.cell::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:#fff;opacity:0;pointer-events:none;
+}
+.cell.pop::after{animation:popFlash .3s ease-out}
+@keyframes popFlash{0%{opacity:0}35%{opacity:.5}100%{opacity:0}}
 
-
+/* искры: свечение градиентом, без box-shadow на каждом элементе */
+.spark{background-clip:padding-box}
 
 </style>
 <style>
@@ -1098,7 +1107,7 @@ body::after{
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v38</div>
+    <div class="ver" id="ver">v39</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -3162,6 +3171,7 @@ function buildGrid() {
   if (!b) return;
   b.innerHTML = '';
   refs = [];
+  resetGeom();
   for (let r = 0; r < ROWS; r++) {
     const row = [];
     for (let c = 0; c < COLS; c++) {
@@ -3201,6 +3211,9 @@ function render(opts) {
 }
 
 function dropIn() {
+  /* один таймер на весь старт поля, а не сто отдельных */
+  const touched = [];
+  let last = 0;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (board[r][c] === null) continue;
@@ -3209,21 +3222,23 @@ function dropIn() {
       const d = r * 40 + c * 12;
       try { el.style.setProperty('--d', d + 'ms'); } catch (e) {}
       el.classList.add('in');
-      setTimeout(() => el.classList.remove('in'), 440 + d);
+      touched.push(el);
+      if (440 + d > last) last = 440 + d;
     }
   }
+  if (touched.length) setTimeout(() => touched.forEach(el => el.classList.remove('in')), last + 60);
 }
 
 function dropDown(dirty) {
+  const touched = [];
+  const mark = el => { if (el) { el.classList.add('drop'); touched.push(el); } };
   dirty.forEach(c => {
     for (let r = 0; r < ROWS; r++) {
       if (board[r][c] === null) continue;
-      const el = refs[r][c];
-      if (!el) continue;
-      el.classList.add('drop');
-      setTimeout(() => el.classList.remove('drop'), 270);
+      mark(refs[r][c]);
     }
   });
+  if (touched.length) setTimeout(() => touched.forEach(el => el.classList.remove('drop')), 280);
 }
 
 function updateGameHud() {
@@ -3254,6 +3269,7 @@ function fitBoard() {
   if (h > availH) { h = availH; w = h * ratio; }
   b.style.width = Math.round(w) + 'px';
   b.style.height = Math.round(h) + 'px';
+  resetGeom();
   requestAnimationFrame(() => {
     if (!fx) return;
     const br = b.getBoundingClientRect(), nr = wrap.getBoundingClientRect();
@@ -3264,12 +3280,38 @@ function fitBoard() {
   });
 }
 
-function centerOf(r, c) {
-  const el = refs[r] && refs[r][c];
+/* Центр ячейки без чтения размеров: getBoundingClientRect заставляет браузер
+   пересчитывать раскладку, а вызывался он дважды на каждую лопнутую ячейку —
+   на группе из десяти это двадцать пересчётов за один тап. Меряем сетку
+   один раз и дальше считаем арифметикой. */
+let GEO = null;
+
+function resetGeom() { GEO = null; }
+
+function gridGeom() {
+  if (GEO) return GEO;
   const b = $('#board');
-  if (!el || !b) return { x: 0, y: 0 };
-  const bb = b.getBoundingClientRect(), cb = el.getBoundingClientRect();
-  return { x: cb.left - bb.left + cb.width / 2, y: cb.top - bb.top + cb.height / 2 };
+  const c0 = refs[0] && refs[0][0];
+  const cn = refs[ROWS - 1] && refs[ROWS - 1][COLS - 1];
+  if (!b || !c0 || !cn) return null;
+  const bb = b.getBoundingClientRect();
+  const r0 = c0.getBoundingClientRect();
+  const rn = cn.getBoundingClientRect();
+  GEO = {
+    padX: r0.left - bb.left,
+    padY: r0.top - bb.top,
+    cw: r0.width,
+    ch: r0.height,
+    stepX: COLS > 1 ? (rn.left - r0.left) / (COLS - 1) : r0.width + 6,
+    stepY: ROWS > 1 ? (rn.top - r0.top) / (ROWS - 1) : r0.height + 6,
+  };
+  return GEO;
+}
+
+function centerOf(r, c) {
+  const g = gridGeom();
+  if (!g) return { x: 0, y: 0 };
+  return { x: g.padX + c * g.stepX + g.cw / 2, y: g.padY + r * g.stepY + g.ch / 2 };
 }
 
 /* шесть цветов и у каждого свой значок: цвет не путается даже при плохом зрении */
@@ -3290,7 +3332,10 @@ function sparksAt(r, c, colorIdx, count, isGold) {
       s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(1) + 'px');
       s.style.setProperty('--dy', (Math.sin(a) * d).toFixed(1) + 'px');
     } catch (e) {}
-    s.style.background = isGold ? '#fbbf24' : PALETTE[colorIdx % PALETTE.length];
+    /* свечение градиентом, а не box-shadow: тень с размытием на каждом
+       из десятков элементов — самая дорогая часть взрыва */
+    const hex = isGold ? '#fbbf24' : PALETTE[colorIdx % PALETTE.length];
+    s.style.background = 'radial-gradient(circle,' + hex + ' 0%,' + hex + ' 42%,transparent 72%)';
     fx.appendChild(s);
     setTimeout(() => s.remove(), 640);
   }
@@ -3319,8 +3364,10 @@ function burst(group, colorIdx, chain) {
   const p = centerOf(mid[0], mid[1]);
   const col = PALETTE[colorIdx % PALETTE.length];
 
-  /* чем длиннее серия, тем больше искр: копить комбо визуально выгодно */
-  const n = clamp(8 + size * 3 + Math.round((chain - 1) * 7), 12, 60);
+  /* чем длиннее серия, тем больше искр: копить комбо визуально выгодно.
+     Но каждая искра — отдельный элемент с анимацией, поэтому потолок 24:
+     на телефоне 60 искр превращались в рывок ровно в момент взрыва */
+  const n = clamp(8 + size * 3 + Math.round((chain - 1) * 7), 12, 24);
   for (let i = 0; i < n; i++) {
     const s = document.createElement('div');
     s.className = 'spark';
@@ -3328,7 +3375,8 @@ function burst(group, colorIdx, chain) {
     const d = 34 + Math.random() * (46 + size * 10);
     const sz = 5 + Math.random() * (size >= 6 ? 10 : 5);
     try {
-      s.style.cssText = 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + sz.toFixed(1) + 'px;height:' + sz.toFixed(1) + 'px;background:' + col + ';box-shadow:0 0 10px ' + col;
+      s.style.cssText = 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + sz.toFixed(1) + 'px;height:' + sz.toFixed(1) +
+        'px;background:radial-gradient(circle,' + col + ' 0%,' + col + ' 40%,transparent 72%)';
     } catch (e) {}
     try {
       s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(1) + 'px');
@@ -3336,29 +3384,6 @@ function burst(group, colorIdx, chain) {
     } catch (e) {}
     fx.appendChild(s);
     setTimeout(() => s.remove(), 700);
-  }
-
-  if (size >= 5 || chain >= 2.5) {
-    const ring = document.createElement('div');
-    ring.className = 'ring' + (size >= 8 || chain >= 3.5 ? ' big' : '');
-    const d = 70 + size * 12 + Math.round((chain - 1) * 14);
-    ring.style.left = p.x + 'px';
-    ring.style.top = p.y + 'px';
-    ring.style.width = d + 'px';
-    ring.style.height = d + 'px';
-    try { ring.style.setProperty('--rc', col); } catch (e) {}
-    fx.appendChild(ring);
-    setTimeout(() => ring.remove(), 640);
-  }
-
-  if (size >= 5 || chain >= 2.5) {
-    const b = $('#board');
-    if (b) {
-      b.classList.remove('bam');
-      void b.offsetWidth;
-      b.classList.add('bam');
-      setTimeout(() => b.classList.remove('bam'), 320);
-    }
   }
 }
 
@@ -3463,11 +3488,19 @@ function pop(group) {
   bumpScore();
 
   const color = board[group[0][0]][group[0][1]];
+  /* искры сыплются не из каждой клетки: на группе из десяти это было
+     тридцать лишних элементов и заметный рывок. Рисуем из пяти точек —
+     визуально это тот же взрыв, потому что клетки стоят рядом */
+  const sparkCap = 5;
+  let sparkN = 0;
   for (const [r, c] of group) {
     const el = refs[r][c];
     if (el) el.classList.add('pop');
     const isGold = !!(gold[r] && gold[r][c]);
-    sparksAt(r, c, color, isGold ? 8 : (size <= 14 || Math.random() < 0.45 ? 3 : 1), isGold);
+    if (sparkN < sparkCap || isGold) {
+      sparkN += 1;
+      sparksAt(r, c, color, isGold ? 6 : (size <= 10 ? 3 : 2), isGold);
+    }
   }
   burst(group, color, run.chain);
   const mid = group[Math.floor(group.length / 2)];
@@ -3905,7 +3938,7 @@ function show(name) {
   if (name === 'partner') renderPartner();
   if (name === 'season') renderSeason();
   if (name === 'settings') renderSettings();
-  if (name === 'game') requestAnimationFrame(fitBoard);
+  if (name === 'game') { resetGeom(); requestAnimationFrame(fitBoard); }
   tgBack();
 }
 
@@ -4815,7 +4848,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v38';
+const BUILD = 'v39';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
