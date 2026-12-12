@@ -1,0 +1,6 @@
+[
+  { "k": "bear",  "id": "g-bear",  "name": "Мишка",      "price": 15, "stars": 15 },
+  { "k": "heart", "id": "g-heart", "name": "Сердце",     "price": 25, "stars": 25 },
+  { "k": "cake",  "id": "g-cake",  "name": "Тортик",     "price": 25, "stars": 25 },
+  { "k": "crown", "id": "g-crown", "name": "Корона",     "price": 50, "stars": 50 }
+]
