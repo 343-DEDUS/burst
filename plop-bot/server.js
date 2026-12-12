@@ -438,11 +438,16 @@ async function handle(req, res) {
   }
 
   /* постбэк AdsGram: единственный честный источник звёзд за рекламу */
-  if (url.pathname === '/api/ad-done') {
+  if (url.pathname === '/api/ad-done' || url.pathname.indexOf('/api/ad-done/') === 0) {
     if (!AD_SECRET) { send(res, 503, { error: 'AD_SECRET не задан' }); return; }
     const p = url.searchParams;
-    if (!validPostback(p)) { send(res, 401, { error: 'плохая подпись' }); return; }
-    const uid = String(p.get('user_id') || p.get('uid') || '');
+    /* AdsGram присылает GET вида ?userid=<telegramId> без подписи, поэтому
+       секрет прячем в путь: /api/ad-done/<AD_SECRET>?userid=[userId] */
+    const prefixLen = '/api/ad-done/'.length;
+    const pathSecret = url.pathname.length > prefixLen ? url.pathname.slice(prefixLen) : '';
+    const signed = validPostback(p);
+    if (!signed && pathSecret !== AD_SECRET) { send(res, 401, { error: 'плохая подпись' }); return; }
+    const uid = String(p.get('userid') || p.get('user_id') || p.get('uid') || p.get('telegramId') || '');
     if (!uid) { send(res, 400, { error: 'нет user_id' }); return; }
     const u = ensureUser(uid);
     u.views = (u.views || 0) + 1;
