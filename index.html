@@ -1127,7 +1127,7 @@ body.no-gifts #btn-partner{display:none!important}
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v48</div>
+    <div class="ver" id="ver">v49</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -2198,7 +2198,8 @@ window.I18N_LANGS = [
       'board.top': 'ТОП-5 ТВОИХ ЗАХОДОВ',
       'board.empty': 'пока пусто — сыграй раунд, и он попадёт сюда',
       'board.score': 'ОЧКИ',
-      'board.local': 'это твои личные рекорды. Общая таблица включится, когда подключим сервер.',
+      'board.local': 'сервер не подключён — видишь свои рекорды.',
+    'board.emptyOnline': 'таблица недели пуста — первый заход твой.',
       'board.online': 'общая таблица недели',
       'board.offline': 'сервер не отвечает, показываю твои рекорды',
       'board.you': 'ты',
@@ -2210,7 +2211,8 @@ window.I18N_LANGS = [
       'board.top': 'YOUR TOP 5 RUNS',
       'board.empty': 'empty so far — play a run and it lands here',
       'board.score': 'SCORE',
-      'board.local': 'these are your personal records. The global table turns on once the server is up.',
+      'board.local': 'no server connected — showing your records.',
+    'board.emptyOnline': 'the weekly table is empty — first run is yours.',
       'board.online': 'weekly global table',
       'board.offline': 'server is down, showing your records',
       'board.you': 'you',
@@ -2222,7 +2224,8 @@ window.I18N_LANGS = [
       'board.top': 'TUS 5 MEJORES',
       'board.empty': 'aún vacío — juega una ronda y aparecerá',
       'board.score': 'PUNTOS',
-      'board.local': 'son tus récords personales. La tabla global se activa al conectar el servidor.',
+      'board.local': 'servidor no conectado — muestro tus récords.',
+    'board.emptyOnline': 'la tabla semanal está vacía — la primera ronda es tuya.',
       'board.online': 'tabla global de la semana',
       'board.offline': 'el servidor no responde, muestro tus récords',
       'board.you': 'tú',
@@ -4276,6 +4279,7 @@ function topRuns() {
 }
 
 let boardRows = null;
+let boardState = 'idle';   /* idle | online | offline — от этого зависит подпись под таблицей */
 
 function renderBoard() {
   const me = $('#board-me'), list = $('#board-list'), note = $('#board-note');
@@ -4309,7 +4313,10 @@ function renderBoard() {
     });
   }
   if (note) {
-    note.textContent = boardRows && boardRows.length ? t('board.online') : t('board.local');
+    if (boardRows && boardRows.length) note.textContent = t('board.online');
+    else if (boardState === 'online') note.textContent = t('board.emptyOnline');
+    else if (boardState === 'offline') note.textContent = t('board.offline');
+    else note.textContent = t('board.local');
   }
 }
 
@@ -4323,11 +4330,15 @@ function loadBoard() {
   const q = base + '/api/board?w=' + week +
     (tg && tg.initData ? '&initData=' + encodeURIComponent(tg.initData) : '');
   fetch(q).then(r => r.json()).then(rows => {
-    if (Array.isArray(rows) && rows.length) {
+    if (Array.isArray(rows)) {
+      boardState = 'online';
       boardRows = rows.slice(0, 20).map(x => ({ name: String(x.name || '').slice(0, 16), score: Number(x.score) || 0, me: !!x.me }));
-      if (cur === 'board' || storeTab === 'board') renderBoard();
     }
-  }).catch(() => {});
+    if (cur === 'board' || storeTab === 'board') renderBoard();
+  }).catch(() => {
+    boardState = 'offline';
+    if (cur === 'board') renderBoard();
+  });
 }
 
 function giftsOwned() {
@@ -5108,7 +5119,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v48';
+const BUILD = 'v49';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
