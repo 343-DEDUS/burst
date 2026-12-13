@@ -57,6 +57,8 @@ function itemById(id) {
 
 const AD_SECRET = process.env.AD_SECRET || '';      /* секрет постбэка AdsGram */
 const ADS_PER_STAR = 20;
+const SCORE_MAX = 2000000;        /* больше одного раунда физически не набрать */
+const SCORE_COOLDOWN = 5000;      /* не чаще раза в пять секунд */
 /* звёзды и подарки включаются одной переменной окружения: GIFTS=1 */
 const GIFTS_ON = String(process.env.GIFTS || '0') === '1';
 const GIFTS_PER_DAY = Number(process.env.GIFTS_PER_DAY || 1);
@@ -351,6 +353,13 @@ async function handle(req, res) {
     if (!user) { send(res, 401, { error: 'bad initData' }); return; }
     const score = Math.floor(Number(body.score) || 0);
     if (!(score > 0)) { send(res, 400, { error: 'пустой счёт' }); return; }
+    /* потолок и пауза: без них в таблицу можно вписать любое число */
+    if (score > SCORE_MAX) { send(res, 400, { error: 'счёт больше допустимого' }); return; }
+    const u0 = ensureUser(user.id);
+    if (u0.scoreAt && Date.now() - u0.scoreAt < SCORE_COOLDOWN) {
+      send(res, 429, { error: 'слишком часто' }); return;
+    }
+    u0.scoreAt = Date.now();
     const w = weekKey(body.w);
     if (!Array.isArray(db.boards[w])) db.boards[w] = [];
     const list = db.boards[w];
