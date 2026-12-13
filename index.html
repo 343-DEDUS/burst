@@ -1042,6 +1042,8 @@ body.lite .logo{animation:none!important}
 body.lite .cta::after{animation:none!important}
 body.lite .g-timebar.low .tm-num{animation:none}
 body.lite .banner.on{animation-duration:.4s}
+/* реклама выключена: кнопки показа нет совсем, чтобы не обещать лишнего */
+body.no-ads #res-ad{display:none}
 
 </style>
 <style>
@@ -1117,7 +1119,7 @@ body.lite .banner.on{animation-duration:.4s}
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v42</div>
+    <div class="ver" id="ver">v43</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -1314,8 +1316,8 @@ body.lite .banner.on{animation-duration:.4s}
   /* ==== настройки запуска: заполнить перед публикацией ==== */
   window.__PLOP_BOT__ = 'brust_game_bot';   /* ник бота без @ */
   window.__PLOP_API__ = 'https://burst-bot-it6s.onrender.com';  /* адрес сервера подарков */
-  window.__PLOP_ADS__ = '65273';      /* основной blockId из AdsGram */
-  window.__PLOP_ADS_ALT__ = '65179';  /* запасной: работает, пока основной на модерации */
+  window.__PLOP_ADS__ = '';      /* реклама выключена: показы не приносят денег */
+  window.__PLOP_ADS_ALT__ = '';  /* вписать id — и кнопка рекламы вернётся сама */
 </script>
 <script>
 /* Локализация BURST: ru / en / es */
@@ -4544,6 +4546,9 @@ function ensurePass() {
    расчёт: показ rewarded в СНГ = $0.001. Значит награда за показ
    должна стоить нам меньше $0.0005, иначе это подарок за свой счёт. */
 const AD_BLOCK_ID = (typeof window !== 'undefined' && window.__PLOP_ADS__) || '';
+/* реклама включена только если есть хотя бы один blockId: без него кнопка
+   в итогах бессмысленна — она бы обещала показ, которого не будет */
+const ADS_ON = (typeof window !== 'undefined') && !!(window.__PLOP_ADS__ || window.__PLOP_ADS_ALT__);
 const AD_VIEW_USD = 0.001;
 
 /* сколько показов рекламы окупает одну звезду.
@@ -4993,7 +4998,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v42';
+const BUILD = 'v43';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -5174,6 +5179,10 @@ function boot() {
         if (S.lite) { try { save(); } catch (e) {} }
       }
       applyLite();
+    },
+    () => {
+      /* без блока рекламы кнопку показа прячем совсем */
+      try { if (document.body && document.body.classList) document.body.classList.toggle('no-ads', !ADS_ON); } catch (e) {}
     },
     () => { if (!S.inventory.length) { S.inventory.push(makeInstance('coin')); save(); } },
     bind,
