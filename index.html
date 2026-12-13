@@ -1044,6 +1044,12 @@ body.lite .g-timebar.low .tm-num{animation:none}
 body.lite .banner.on{animation-duration:.4s}
 /* реклама выключена: кнопки показа нет совсем, чтобы не обещать лишнего */
 body.no-ads #res-ad{display:none}
+/* звёзды и подарки выключены: убираем валюту из интерфейса целиком */
+body.no-gifts .st-star,
+body.no-gifts #rw-stars,
+body.no-gifts #store-gifts,
+body.no-gifts #tab-gifts,
+body.no-gifts .store-tabs{display:none!important}
 
 </style>
 <style>
@@ -1073,7 +1079,7 @@ body.no-ads #res-ad{display:none}
   <section class="screen" id="scr-menu">
     <div class="menu-top">
       <div class="menu-chips">
-        <div class="chip">⭐ <b id="menu-stars">0</b></div>
+        <div class="chip st-star">⭐ <b id="menu-stars">0</b></div>
         <div class="chip">◈ <b id="menu-shards">0</b></div>
         <div class="chip"><span data-i18n="menu.best"></span> <b id="menu-best">0</b></div>
       </div>
@@ -1119,7 +1125,7 @@ body.no-ads #res-ad{display:none}
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v43</div>
+    <div class="ver" id="ver">v44</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -1193,7 +1199,7 @@ body.no-ads #res-ad{display:none}
       <div class="scr-sub" data-i18n="store.sub"></div>
     </div>
     <div class="stars-bar">
-      <span>⭐ <b id="store-stars">0</b></span>
+      <span class="st-star">⭐ <b id="store-stars">0</b></span>
       <span>◈ <b id="store-shards">0</b></span>
       <button class="mini-btn" id="store-demo" data-i18n="store.demo"></button>
     </div>
@@ -1316,6 +1322,7 @@ body.no-ads #res-ad{display:none}
   /* ==== настройки запуска: заполнить перед публикацией ==== */
   window.__PLOP_BOT__ = 'brust_game_bot';   /* ник бота без @ */
   window.__PLOP_API__ = 'https://burst-bot-it6s.onrender.com';  /* адрес сервера подарков */
+  window.__PLOP_GIFTS__ = '0';   /* 1 — включить звёзды и подарки */
   window.__PLOP_ADS__ = '';      /* реклама выключена: показы не приносят денег */
   window.__PLOP_ADS_ALT__ = '';  /* вписать id — и кнопка рекламы вернётся сама */
 </script>
@@ -2894,6 +2901,7 @@ function syncServer() {
 /* покупка за настоящие звёзды: бот выставляет инвойс и отправляет подарок
    в профиль. Вне Telegram — демо-списание с баланса. */
 function buyItem(itemId) {
+  if (!GIFTS_ON) return false;
   const it = itemDef(itemId);
   const tg = window.Telegram && window.Telegram.WebApp;
   const api = apiBase();
@@ -3842,7 +3850,7 @@ function countAdView() {
   S.adSeen = (S.adSeen || 0) + 1;
   const due = Math.floor(S.adSeen / ADS_PER_STAR);
   if (!isFinite(S.adStars)) S.adStars = 0;
-  const add = due - (S.adStars || 0);
+  const add = GIFTS_ON ? due - (S.adStars || 0) : 0;
   if (add > 0) {
     S.stars += add;
     S.adStars = due;
@@ -3963,6 +3971,8 @@ function endRun(why) {
 /* ---------- звёзды за очки: выдача ---------- */
 function checkStarAwards(score) {
   const got = [];
+  /* звёзды выключены — не начисляем и не отмечаем ступени */
+  if (!GIFTS_ON) return got;
   if (!Array.isArray(S.starAwards)) S.starAwards = [];
   for (const a of STAR_AWARDS) {
     if (score >= a.pts && S.starAwards.indexOf(a.id) < 0) {
@@ -4282,6 +4292,7 @@ function giftsOwned() {
 
 /* купить подарок за накопленные звёзды: он падает в инвентарь «мои подарки» */
 function buyGift(g) {
+  if (!GIFTS_ON) return false;
   if (!g) return false;
   if (S.stars < g.price) {
     toast(t('toast.needMore', { p: g.price - S.stars }));
@@ -4301,6 +4312,7 @@ function buyGift(g) {
 /* вывод: без бота некуда отправлять — честно говорим об этом,
    а с ботом (window.__PLOP_API__) отправляем через /api/gift */
 function sendGift(index) {
+  if (!GIFTS_ON) return false;
   const list = giftsOwned();
   const g = list[index];
   if (!g || g.sent) return false;
@@ -4382,6 +4394,27 @@ function renderGifts() {
    Нужна на слабых телефонах, где взрыв физически не успевает рисоваться */
 function applyLite() {
   try { if (document.body && document.body.classList) document.body.classList.toggle('lite', !!S.lite); } catch (e) {}
+}
+
+/* звёзды и подарки включаются одной переменной в index.html.
+   Пока выключены — ни баланса звёзд, ни начислений, ни вкладки подарков */
+function applyFlags() {
+  try {
+    const b = document.body;
+    if (!b || !b.classList) return;
+    b.classList.toggle('no-gifts', !GIFTS_ON);
+    b.classList.toggle('no-ads', !ADS_ON);
+    /* без подарков магазин открывается сразу на стилях */
+    if (!GIFTS_ON) storeTab = 'skins';
+  } catch (e) {}
+}
+
+function setGifts(on) {
+  GIFTS_ON = !!on;
+  ADS_ON = GIFTS_ON && !!(window.__PLOP_ADS__ || window.__PLOP_ADS_ALT__);
+  applyFlags();
+  try { renderMenu(); renderStore(); } catch (e) {}
+  return GIFTS_ON;
 }
 
 function setLite(on) {
@@ -4548,7 +4581,13 @@ function ensurePass() {
 const AD_BLOCK_ID = (typeof window !== 'undefined' && window.__PLOP_ADS__) || '';
 /* реклама включена только если есть хотя бы один blockId: без него кнопка
    в итогах бессмысленна — она бы обещала показ, которого не будет */
-const ADS_ON = (typeof window !== 'undefined') && !!(window.__PLOP_ADS__ || window.__PLOP_ADS_ALT__);
+/* две переменные в index.html:
+   window.__PLOP_GIFTS__ — включить звёзды как валюту и подарки;
+   window.__PLOP_ADS__   — номер блока настоящей рекламы (без него рекламы нет).
+   Пока обе выключены, звёзд в игре нет вообще: ни баланса, ни начислений. */
+const GIFTS_ENV = (typeof window !== 'undefined') ? window.__PLOP_GIFTS__ : undefined;
+let GIFTS_ON = !(GIFTS_ENV === false || GIFTS_ENV === '0' || GIFTS_ENV === 0);
+let ADS_ON = GIFTS_ON && (typeof window !== 'undefined') && !!(window.__PLOP_ADS__ || window.__PLOP_ADS_ALT__);
 const AD_VIEW_USD = 0.001;
 
 /* сколько показов рекламы окупает одну звезду.
@@ -4578,7 +4617,7 @@ function claimPass(level) {
   if (!r) return false;
 
   if (r.t === 'shards') S.shards = Math.min(SHARD_CAP, (S.shards || 0) + r.v);
-  else if (r.t === 'stars') S.stars += r.v;
+  else if (r.t === 'stars') { if (GIFTS_ON) S.stars += r.v; }
   else if (r.t === 'skin' && S.owned.indexOf(r.v) < 0) S.owned.push(r.v);
 
   p.claimed.push(level);
@@ -4998,7 +5037,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v43';
+const BUILD = 'v44';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -5181,8 +5220,8 @@ function boot() {
       applyLite();
     },
     () => {
-      /* без блока рекламы кнопку показа прячем совсем */
-      try { if (document.body && document.body.classList) document.body.classList.toggle('no-ads', !ADS_ON); } catch (e) {}
+      /* звёзды, подарки и реклама — по двум переменным из index.html */
+      applyFlags();
     },
     () => { if (!S.inventory.length) { S.inventory.push(makeInstance('coin')); save(); } },
     bind,
@@ -5256,7 +5295,7 @@ window.__PLOP__ = {
   syncTime, paintTime, paintChain, flashTime, armClock, setTime, timeLeft,
   chainNow, refreshGold, goldTarget, CHAIN_GRACE, CHAIN_FALL, TIME_CAP, praise, elapsedSec, spawnBias,
   weekIndex, checkStarAwards, starAwardProgress, STAR_AWARDS: () => STAR_AWARDS, WEEK_AWARD_PTS, STAR_AWARD_TOTAL,
-  countAdView, adProgress, ADS_PER_STAR, AD_GATE_SCORE, AD_VIEW_USD, setAdSim, adSimState: () => adSim,
+  setGifts, giftsOn: () => GIFTS_ON, checkStarAwards, adsOn: () => ADS_ON, countAdView, adProgress, ADS_PER_STAR, AD_GATE_SCORE, AD_VIEW_USD, setAdSim, adSimState: () => adSim,
   setBotName: n => { window.__PLOP_BOT__ = n; return window.__PLOP_BOT__; },
   EVENTS: () => EVENTS, DECAY_OFF: () => EVENTS.filter(e => e.mod && e.mod.noDecay).length,
   goldAt: (r, c) => !!(gold[r] && gold[r][c]),
