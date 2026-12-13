@@ -34,8 +34,9 @@ function writeJson(file, obj) {
   fs.writeFileSync(file, JSON.stringify(obj, null, 2));
 }
 
-let db = readJson(DATA_FILE, { users: {}, orders: {}, codes: {} });
+let db = readJson(DATA_FILE, { users: {}, orders: {}, codes: {}, boards: {} });
 if (!db.codes) db.codes = {};
+if (!db.boards) db.boards = {};
 function saveDb() { writeJson(DATA_FILE, db); }
 
 function ensureUser(id) {
@@ -56,6 +57,8 @@ function itemById(id) {
 
 const AD_SECRET = process.env.AD_SECRET || '';      /* секрет постбэка AdsGram */
 const ADS_PER_STAR = 20;
+/* звёзды и подарки включаются одной переменной окружения: GIFTS=1 */
+const GIFTS_ON = String(process.env.GIFTS || '0') === '1';
 const GIFTS_PER_DAY = Number(process.env.GIFTS_PER_DAY || 1);
 /* общий потолок подарков в сутки на весь проект: подарки стоят настоящих
    звёзд бота, поэтому расход ограничен сверху, а не только на игрока */
@@ -143,6 +146,11 @@ async function syncCatalog(quiet) {
     if (!quiet) console.log('каталог подарков не обновился:', e.message);
   }
   return giftCatalog;
+}
+
+function weekKey(v) {
+  const n = Math.floor(Number(v) || 0);
+  return String(n > 0 ? n : Math.floor(Date.now() / 604800000));
 }
 
 function dayKey(ts) {
@@ -314,12 +322,54 @@ async function handle(req, res) {
     send(res, 200, {
       user: { id: user.id, name: user.username || user.first_name },
       gifts: u.gifts,
-      stars: u.stars || 0,
+      stars: GIFTS_ON ? (u.stars || 0) : undefined,
       views: u.views || 0,
       giftsToday: u.giftDay === dayKey() ? (u.giftCount || 0) : 0,
       subUntil: u.subUntil || 0,
       partner: { earned: u.refEarn || 0, invites: u.refInvites || 0 },
     });
+    return;
+  }
+
+  /* ---- таблица игроков: топ за неделю ---- */
+  if (url.pathname === '/api/board') {
+    const w = weekKey(url.searchParams.get('w'));
+    let meId = '';
+    try {
+      const u = validateInit(url.searchParams.get('initData') || '', 86400);
+      if (u) meId = String(u.id);
+    } catch (e) {}
+    const list = (db.boards[w] || []).slice().sort((a, b) => b.score - a.score).slice(0, 20);
+    send(res, 200, list.map(x => ({ name: x.name, score: x.score, me: !!meId && x.id === meId })));
+    return;
+  }
+
+  /* ---- прислать свой результат ---- */
+  if (url.pathname === '/api/score' && req.method === 'POST') {
+    const body = await readBody(req);
+    const user = validateInit(body.initData, 86400);
+    if (!user) { send(res, 401, { error: 'bad initData' }); return; }
+    const score = Math.floor(Number(body.score) || 0);
+    if (!(score > 0)) { send(res, 400, { error: 'пустой счёт' }); return; }
+    const w = weekKey(body.w);
+    if (!Array.isArray(db.boards[w])) db.boards[w] = [];
+    const list = db.boards[w];
+    const id = String(user.id);
+    const name = String(user.username || user.first_name || 'игрок').slice(0, 16);
+    const i = list.findIndex(x => x.id === id);
+    if (i >= 0) {
+      if (score > list[i].score) { list[i].score = score; list[i].name = name; list[i].at = Date.now(); }
+    } else {
+      list.push({ id, name, score, at: Date.now() });
+    }
+    list.sort((a, b) => b.score - a.score);
+    db.boards[w] = list.slice(0, 200);
+    /* держим только последние восемь недель, чтобы файл не пух */
+    const weeks = Object.keys(db.boards).map(Number).sort((a, b) => b - a);
+    weeks.slice(8).forEach(k => { delete db.boards[String(k)]; });
+    saveDb();
+    const place = db.boards[w].findIndex(x => x.id === id) + 1;
+    send(res, 200, { ok: true, place, best: db.boards[w][place - 1].score });
     return;
   }
 
@@ -370,6 +420,8 @@ async function handle(req, res) {
     const key = String(body.k || body.local || '');
     const item = itemByKey(key) || itemByGift(String(body.giftId || ''));
     if (!item) { send(res, 409, { error: 'нет такого подарка: ' + (key || body.giftId || '—') }); return; }
+
+    if (!GIFTS_ON) { send(res, 403, { error: 'подарки выключены' }); return; }
 
     /* настоящий подарок и его цену берём из каталога Телеграма, а не из запроса */
     if (!giftCatalog.length) await syncCatalog(true);
@@ -452,7 +504,7 @@ async function handle(req, res) {
     const u = ensureUser(uid);
     u.views = (u.views || 0) + 1;
     let star = 0;
-    if (u.views % ADS_PER_STAR === 0) { u.stars = (u.stars || 0) + 1; star = 1; }
+    if (GIFTS_ON && u.views % ADS_PER_STAR === 0) { u.stars = (u.stars || 0) + 1; star = 1; }
     saveDb();
     send(res, 200, { ok: true, views: u.views, stars: u.stars, star });
     return;
