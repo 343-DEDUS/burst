@@ -1117,7 +1117,7 @@ body.lite .banner.on{animation-duration:.4s}
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v41</div>
+    <div class="ver" id="ver">v42</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -1314,7 +1314,8 @@ body.lite .banner.on{animation-duration:.4s}
   /* ==== настройки запуска: заполнить перед публикацией ==== */
   window.__PLOP_BOT__ = 'brust_game_bot';   /* ник бота без @ */
   window.__PLOP_API__ = 'https://burst-bot-it6s.onrender.com';  /* адрес сервера подарков */
-  window.__PLOP_ADS__ = '65273';      /* blockId из AdsGram, например 1234 */
+  window.__PLOP_ADS__ = '65273';      /* основной blockId из AdsGram */
+  window.__PLOP_ADS_ALT__ = '65179';  /* запасной: работает, пока основной на модерации */
 </script>
 <script>
 /* Локализация BURST: ru / en / es */
@@ -3683,29 +3684,65 @@ function loadAdSdk(cb) {
   (document.head || document.documentElement).appendChild(s);
 }
 
+/* блоки по порядку: основной, потом запасной. Если основной ещё не прошёл
+   модерацию, AdsGram отвечает «Need to use active blockid» — тогда показываем
+   запасной, чтобы игра не теряла рекламу, и ждём активации основного */
+function adBlocks() {
+  const a = (typeof window !== 'undefined' && window.__PLOP_ADS__) || '';
+  const b = (typeof window !== 'undefined' && window.__PLOP_ADS_ALT__) || '';
+  return [a, b].filter((v, i, arr) => v && arr.indexOf(v) === i);
+}
+
 function watchAd(cb, fail) {
   const C = window.Adsgram;
   const bad = msg => {
     if (typeof fail === 'function') { try { fail(); } catch (e) {} }
     toast(msg);
   };
-  dbg('watchAd block=' + AD_BLOCK_ID + ' sdk=' + (!!C) + ' state=' + adSdkState);
-  if (AD_BLOCK_ID && !C && adSdkState !== 3) {
+  const list = adBlocks();
+  dbg('watchAd blocks=' + list.join(',') + ' sdk=' + (!!C) + ' state=' + adSdkState);
+  if (list.length && !C && adSdkState !== 3) {
     dbg('watchAd: гружу SDK');
     loadAdSdk(ok => { if (ok) watchAd(cb, fail); else { dbg('watchAd: SDK не загрузился'); bad(t('ads.none')); } });
     return;
   }
-  if (AD_BLOCK_ID && C && typeof C.init === 'function') {
-    try {
-      const ctrl = C.init({ blockId: AD_BLOCK_ID });
-      dbg('watchAd: показываю');
-      ctrl.show().then(res => {
-        dbg('watchAd: ответ done=' + (res && res.done));
-        if (res && res.done) cb();
-        else bad(t('ads.skip'));
-      }).catch(err => { dbg('watchAd: ошибка показа ' + (err && (err.message || err))); bad(t('ads.skip')); });
-      return;
-    } catch (e) { dbg('watchAd: SDK упал ' + e.message); }
+  if (list.length && C && typeof C.init === 'function') {
+    const demo = () => {
+      if (adSim || window.__PLOP_DEV__) {
+        dbg('watchAd: демо-показ');
+        toast(t('ads.loading'));
+        setTimeout(cb, 900);
+        return true;
+      }
+      return false;
+    };
+    const tryBlock = i => {
+      if (i >= list.length) {
+        if (demo()) return;
+        dbg('watchAd: рекламы нет ни в одном блоке');
+        bad(t('ads.none'));
+        return;
+      }
+      const id = list[i];
+      try {
+        const ctrl = C.init({ blockId: id });
+        dbg('watchAd: показываю ' + id);
+        ctrl.show().then(res => {
+          dbg('watchAd: ответ ' + id + ' done=' + (res && res.done));
+          /* игрок сам закрыл рекламу — второй блок не подсовываем */
+          if (res && res.done) cb();
+          else bad(t('ads.skip'));
+        }).catch(err => {
+          dbg('watchAd: блок ' + id + ' не дал рекламу: ' + (err && (err.message || err)));
+          tryBlock(i + 1);
+        });
+      } catch (e) {
+        dbg('watchAd: блок ' + id + ' упал: ' + e.message);
+        tryBlock(i + 1);
+      }
+    };
+    tryBlock(0);
+    return;
   }
   if (adSim || window.__PLOP_DEV__) {
     dbg('watchAd: демо-показ');
@@ -4956,7 +4993,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v41';
+const BUILD = 'v42';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
