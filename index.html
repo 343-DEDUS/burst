@@ -266,7 +266,7 @@ body{
 .c7{--a:var(--a7);--b:var(--b7)}
 
 .fx{position:absolute;pointer-events:none;z-index:5}
-.spark{position:absolute;width:8px;height:8px;border-radius:50%;animation:spark .6s cubic-bezier(.2,.7,.3,1) forwards}
+.spark{position:absolute;width:8px;height:8px;border-radius:50%;will-change:transform,opacity}
 @keyframes spark{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.15);opacity:0}}
 .gain{position:absolute;font-weight:900;font-size:18px;color:#fff;pointer-events:none;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.95);animation:gain .85s cubic-bezier(.2,.7,.3,1) forwards}
 .gain.big{font-size:27px;color:var(--accent)}
@@ -606,7 +606,8 @@ body{
 .c5::before{color:rgba(37,48,63,.72);text-shadow:none}
 
 /* таймер: полоска живёт на CSS-анимации и не зависит от кадров */
-@keyframes tmDrain{from{width:100%}to{width:0%}}
+/* будильник теперь живёт на transform:scaleX через Web Animations — раскладку не трогает */
+@keyframes tmDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 
 /* часы: невидимая линия, по её концу раунд закрывается без участия JS-таймеров */
 .g-timebar{position:relative}
@@ -806,7 +807,7 @@ body::after{
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.42),transparent);
   transform:skewX(-18deg);animation:ctaShine 4.2s ease-in-out infinite;
 }
-@keyframes ctaShine{0%{left:-60%}55%{left:120%}100%{left:120%}}
+@keyframes ctaShine{0%{transform:skewX(-18deg) translateX(-150%)}55%{transform:skewX(-18deg) translateX(260%)}100%{transform:skewX(-18deg) translateX(260%)}}
 
 /* ================= v20: настройки ================= */
 .set-list{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
@@ -1032,6 +1033,15 @@ body::after{
 
 /* искры: свечение градиентом, без box-shadow на каждом элементе */
 .spark{background-clip:padding-box}
+/* лёгкая графика: гасим всё, что рисуется непрерывно или пачками.
+   Включается тумблером в настройках и сама на слабых телефонах */
+body.lite .bg-dust,
+body.lite .bg-glow{display:none}
+body.lite .board.pulse::after{animation:none}
+body.lite .logo{animation:none!important}
+body.lite .cta::after{animation:none!important}
+body.lite .g-timebar.low .tm-num{animation:none}
+body.lite .banner.on{animation-duration:.4s}
 
 </style>
 <style>
@@ -1107,7 +1117,7 @@ body::after{
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v39</div>
+    <div class="ver" id="ver">v40</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -1225,7 +1235,10 @@ body::after{
         <span data-i18n="set.vibro"></span>
         <button class="sw" id="set-vibro"></button>
       </div>
-      <div class="set-row col">
+      <div class="set-row">
+        <span data-i18n="set.lite"></span>
+        <button class="sw" id="set-lite"></button>
+      </div>      <div class="set-row col">
         <span data-i18n="set.lang"></span>
         <div class="langs" id="set-langs"></div>
       </div>
@@ -1998,6 +2011,7 @@ window.I18N_LANGS = [
       'set.sub': 'звук · вибрация · язык',
       'set.sound': 'ЗВУК',
       'set.vibro': 'ВИБРАЦИЯ',
+      'set.lite': 'ЛЁГКАЯ ГРАФИКА',
       'set.lang': 'ЯЗЫК',
       'set.reset': 'СБРОСИТЬ ПРОГРЕСС',
       'set.resetHint': 'обнулит очки, звёзды и скины',
@@ -2007,6 +2021,8 @@ window.I18N_LANGS = [
       'toast.soundOff': 'звук выключен',
       'toast.vibroOn': 'вибрация включена',
       'toast.vibroOff': 'вибрация выключена',
+      'toast.liteOn': 'лёгкая графика включена',
+      'toast.liteOff': 'полная графика включена',
       'toast.reset': 'прогресс сброшен',
       'toast.needMore': 'не хватает {p} ⭐',
       'toast.needShards': 'не хватает {p} ◈',
@@ -2050,6 +2066,7 @@ window.I18N_LANGS = [
       'set.sub': 'sound · vibration · language',
       'set.sound': 'SOUND',
       'set.vibro': 'VIBRATION',
+      'set.lite': 'LIGHT GRAPHICS',
       'set.lang': 'LANGUAGE',
       'set.reset': 'RESET PROGRESS',
       'set.resetHint': 'wipes score, stars and styles',
@@ -2059,6 +2076,8 @@ window.I18N_LANGS = [
       'toast.soundOff': 'sound off',
       'toast.vibroOn': 'vibration on',
       'toast.vibroOff': 'vibration off',
+      'toast.liteOn': 'light graphics on',
+      'toast.liteOff': 'full graphics on',
       'toast.reset': 'progress reset',
       'toast.needMore': 'need {p} more ⭐',
       'toast.needShards': 'need {p} more ◈',
@@ -2102,6 +2121,7 @@ window.I18N_LANGS = [
       'set.sub': 'sonido · vibración · idioma',
       'set.sound': 'SONIDO',
       'set.vibro': 'VIBRACIÓN',
+      'set.lite': 'GRÁFICOS LIGEROS',
       'set.lang': 'IDIOMA',
       'set.reset': 'BORRAR PROGRESO',
       'set.resetHint': 'borra puntos, estrellas y estilos',
@@ -2111,6 +2131,8 @@ window.I18N_LANGS = [
       'toast.soundOff': 'sonido apagado',
       'toast.vibroOn': 'vibración activada',
       'toast.vibroOff': 'vibración apagada',
+      'toast.liteOn': 'gráficos ligeros activados',
+      'toast.liteOff': 'gráficos completos activados',
       'toast.reset': 'progreso borrado',
       'toast.needMore': 'faltan {p} ⭐',
       'toast.needShards': 'faltan {p} ◈',
@@ -2961,11 +2983,9 @@ function chainNow() {
 }
 
 function bumpChain() {
-  const ch = $('#chain');
-  if (!ch) return;
-  ch.classList.remove('bump');
-  void ch.offsetWidth;
-  ch.classList.add('bump');
+  /* раньше здесь был принудительный пересчёт раскладки (offsetWidth) ради
+     перезапуска анимации. Класса .bump у серии нет — визуально ничего не
+     менялось, а раскладка пересчитывалась сто раз за раунд */
 }
 function chainStep() { return run.perk === 'rush' ? 0.4 : (evMod().chainStep || 0.25); }
 function chainCap() { return evMod().chainCap || 5; }
@@ -3318,30 +3338,71 @@ function centerOf(r, c) {
 const PALETTE = ['#ff5a6e', '#ffd23f', '#3ddc84', '#4d8dff', '#b06bff'];
 const GLYPHS = ['\u25CF', '\u2605', '\u25B2', '\u25A0', '\u25C6'];
 
-function sparksAt(r, c, colorIdx, count, isGold) {
-  const p = centerOf(r, c);
+/* ---------- искры: пул элементов + Web Animations ----------
+   Раньше каждая искра была новым элементом с CSS-анимацией, которая зависела
+   от переменных --dx/--dy. Такие анимации браузер не может отдать видеокарте:
+   он заново считает стили каждой искре на каждом кадре. На телефоне это и был
+   «один кадр в секунду» в момент взрыва. Теперь элементы переиспользуются,
+   а движение задаётся через element.animate() — это чистый компоситор. */
+const SPARK_POOL = [];
+
+function sparkTake(fx) {
+  let s = SPARK_POOL.pop();
+  if (!s) {
+    s = document.createElement('div');
+    s.className = 'spark';
+    s.style.opacity = '0';
+  }
+  if (s.parentNode !== fx) fx.appendChild(s);
+  return s;
+}
+
+function sparkFree(s) {
+  try {
+    s.style.transform = 'translate(0,0)';
+    s.style.opacity = '0';
+  } catch (e) {}
+  if (SPARK_POOL.length < 80) SPARK_POOL.push(s);
+}
+
+function sparks(x, y, col, count, spread) {
+  if (S && S.lite) return;
   const fx = $('#fx');
   if (!fx) return;
+  const bg = 'radial-gradient(circle,' + col + ' 0%,' + col + ' 42%,transparent 72%)';
   for (let i = 0; i < count; i++) {
-    const s = document.createElement('div');
-    s.className = 'spark';
-    s.style.left = p.x + 'px';
-    s.style.top = p.y + 'px';
-    const a = Math.random() * Math.PI * 2, d = 24 + Math.random() * 38;
-    try {
-      s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(1) + 'px');
-      s.style.setProperty('--dy', (Math.sin(a) * d).toFixed(1) + 'px');
-    } catch (e) {}
-    /* свечение градиентом, а не box-shadow: тень с размытием на каждом
-       из десятков элементов — самая дорогая часть взрыва */
-    const hex = isGold ? '#fbbf24' : PALETTE[colorIdx % PALETTE.length];
-    s.style.background = 'radial-gradient(circle,' + hex + ' 0%,' + hex + ' 42%,transparent 72%)';
-    fx.appendChild(s);
-    setTimeout(() => s.remove(), 640);
+    const s = sparkTake(fx);
+    const a = Math.random() * Math.PI * 2;
+    const d = 24 + Math.random() * spread;
+    const sz = 5 + Math.random() * (spread > 70 ? 10 : 5);
+    s.style.display = 'block';
+    s.style.width = sz.toFixed(1) + 'px';
+    s.style.height = sz.toFixed(1) + 'px';
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    s.style.background = bg;
+    if (typeof s.animate === 'function') {
+      const dx = (Math.cos(a) * d).toFixed(1) + 'px';
+      const dy = (Math.sin(a) * d).toFixed(1) + 'px';
+      const anim = s.animate([
+        { transform: 'translate(0,0) scale(1)', opacity: 1 },
+        { transform: 'translate(' + dx + ',' + dy + ') scale(.15)', opacity: 0 },
+      ], { duration: 600, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      anim.onfinish = () => { try { anim.cancel(); } catch (e) {} sparkFree(s); };
+    } else {
+      setTimeout(() => sparkFree(s), 640);
+    }
   }
 }
 
+function sparksAt(r, c, colorIdx, count, isGold) {
+  const p = centerOf(r, c);
+  const col = isGold ? '#fbbf24' : PALETTE[colorIdx % PALETTE.length];
+  sparks(p.x, p.y, col, count, 38);
+}
+
 function gainAt(r, c, text, cls) {
+  if (S && S.lite) return;
   const p = centerOf(r, c);
   const fx = $('#fx');
   if (!fx) return;
@@ -3356,6 +3417,7 @@ function gainAt(r, c, text, cls) {
 
 /* взрыв: чем крупнее фигура и чем длиннее серия, тем ярче */
 function burst(group, colorIdx, chain) {
+  if (S && S.lite) return;
   const fx = $('#fx');
   if (!fx) return;
   const size = group.length;
@@ -3365,34 +3427,24 @@ function burst(group, colorIdx, chain) {
   const col = PALETTE[colorIdx % PALETTE.length];
 
   /* чем длиннее серия, тем больше искр: копить комбо визуально выгодно.
-     Но каждая искра — отдельный элемент с анимацией, поэтому потолок 24:
-     на телефоне 60 искр превращались в рывок ровно в момент взрыва */
+     Элементы берутся из пула, движение — на компоситоре */
   const n = clamp(8 + size * 3 + Math.round((chain - 1) * 7), 12, 24);
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement('div');
-    s.className = 'spark';
-    const a = Math.random() * Math.PI * 2;
-    const d = 34 + Math.random() * (46 + size * 10);
-    const sz = 5 + Math.random() * (size >= 6 ? 10 : 5);
-    try {
-      s.style.cssText = 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + sz.toFixed(1) + 'px;height:' + sz.toFixed(1) +
-        'px;background:radial-gradient(circle,' + col + ' 0%,' + col + ' 40%,transparent 72%)';
-    } catch (e) {}
-    try {
-      s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(1) + 'px');
-      s.style.setProperty('--dy', (Math.sin(a) * d).toFixed(1) + 'px');
-    } catch (e) {}
-    fx.appendChild(s);
-    setTimeout(() => s.remove(), 700);
-  }
+  sparks(p.x, p.y, col, n, 46 + size * 10);
 }
 
 function banner(text) {
   const b = $('#banner');
   if (!b) return;
   b.textContent = text;
+  /* перезапуск анимации без принудительного пересчёта раскладки */
+  try {
+    const live = b.getAnimations ? b.getAnimations() : [];
+    if (live.length) {
+      live.forEach(a => { try { a.currentTime = 0; a.play(); } catch (e) {} });
+      return;
+    }
+  } catch (e) {}
   b.classList.remove('on');
-  void b.offsetWidth;
   b.classList.add('on');
 }
 
@@ -3440,8 +3492,15 @@ function praise(size, precise, golds) {
 function flashGlow() {
   const g = $('#bg-glow');
   if (!g) return;
+  if (typeof g.animate === 'function') {
+    g.animate([
+      { opacity: 1, transform: 'scale(1)' },
+      { opacity: 1, transform: 'scale(1.06)', offset: 0.4 },
+      { opacity: .8, transform: 'scale(1)' },
+    ], { duration: 420, easing: 'ease-out' });
+    return;
+  }
   g.classList.remove('flash');
-  void g.offsetWidth;
   g.classList.add('flash');
 }
 
@@ -3521,6 +3580,7 @@ function pop(group) {
   if (golds) beep(1180, 0.09, 'sine', 0.03);
 
   setTimeout(() => {
+    const tMove = performance.now();
     for (const [r, c] of group) {
       board[r][c] = null;
       if (gold[r]) gold[r][c] = false;
@@ -3529,6 +3589,7 @@ function pop(group) {
     refill();
     render({ dirty });
     run.busy = false;
+    if (DBG_ON) dbg('pop ' + Math.round(tMove - now) + 'ms n=' + size + ' move=' + Math.round(performance.now() - tMove) + 'ms lite=' + (S.lite ? 1 : 0));
     if (!hasMoves()) {
       if (run.revives > 0) {
         run.revives -= 1;
@@ -3906,12 +3967,12 @@ function setDbg(on) {
 }
 
 function dbg(msg) {
+  if (!DBG_ON) return;
   try {
     const stamp = new Date().toISOString().slice(11, 19);
     const line = stamp + ' ' + msg;
     DBG_LOG.push(line);
     if (DBG_LOG.length > 60) DBG_LOG.shift();
-    if (!DBG_ON) return;
     const box = $('#dbg');
     if (box) {
       box.textContent = DBG_LOG.slice(-8).join('\n');
@@ -4278,6 +4339,21 @@ function renderGifts() {
 }
 
 /* ---------------- настройки ---------------- */
+/* лёгкая графика: гасим искры, всплывающие цифры и фоновые пятна.
+   Нужна на слабых телефонах, где взрыв физически не успевает рисоваться */
+function applyLite() {
+  try { if (document.body && document.body.classList) document.body.classList.toggle('lite', !!S.lite); } catch (e) {}
+}
+
+function setLite(on) {
+  S.lite = !!on;
+  save();
+  applyLite();
+  toast(t(S.lite ? 'toast.liteOn' : 'toast.liteOff'));
+  renderSettings();
+  return S.lite;
+}
+
 function setSound(on) {
   S.sound = !!on;
   save();
@@ -4300,6 +4376,8 @@ function renderSettings() {
   const s = $('#set-sound'), v = $('#set-vibro');
   if (s) s.classList.toggle('on', S.sound !== false);
   if (v) v.classList.toggle('on', S.vibro !== false);
+  const li = $('#set-lite');
+  if (li) li.classList.toggle('on', !!S.lite);
   const host = $('#set-langs');
   if (host && !host.children.length) {
     LANGS.forEach(id => {
@@ -4688,25 +4766,50 @@ function paintTime() {
   } catch (e) {}
 }
 
-/* невидимый будильник: CSS-анимация доходит до нуля и сама говорит «время вышло»,
-   даже если в браузере не работают ни setInterval, ни setTimeout */
+/* невидимый будильник: дошёл до нуля — сам говорит «время вышло», даже если
+   setInterval и setTimeout мертвы. Работает на transform:scaleX через
+   Web Animations: компоситору это ничего не стоит, а старая версия анимировала
+   width, то есть заставляла браузер пересчитывать раскладку каждый кадр —
+   на телефоне это и было главной причиной рывков */
+let clockAnim = null;
+
 function armClock() {
   try {
     const cl = $('#time-clock');
-    if (!cl || !cl.style) return;
+    if (!cl) return;
     const t = Math.max(0.2, timeLeft());
-    cl.style.animation = 'none';
-    void cl.offsetWidth;
-    cl.style.animation = 'tmDrain ' + t.toFixed(2) + 's linear forwards, tickPulse 1s linear infinite';
+    if (typeof cl.animate !== 'function') {
+      cl.style.animation = 'tmDrain ' + t.toFixed(2) + 's linear forwards';
+      return;
+    }
+    if (clockAnim) { try { clockAnim.cancel(); } catch (e) {} }
+    clockAnim = cl.animate(
+      [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+      { duration: Math.round(t * 1000), easing: 'linear', fill: 'forwards' }
+    );
+    clockAnim.onfinish = () => {
+      if (cur === 'game' && !run.busy) endRun('clock');
+    };
   } catch (e) {}
+}
+
+function pauseClock(on) {
+  try { if (clockAnim) { if (on) clockAnim.pause(); else clockAnim.play(); } } catch (e) {}
 }
 
 function flashTime() {
   try {
     const gt = $('#g-time');
     if (!gt) return;
+    if (typeof gt.animate === 'function') {
+      /* тот же каскад timeGain, но без пересчёта раскладки */
+      gt.animate([
+        { boxShadow: '0 0 0 0 rgba(94,234,212,.6)' },
+        { boxShadow: '0 0 0 16px rgba(94,234,212,0)' },
+      ], { duration: 400, easing: 'ease-out' });
+      return;
+    }
     gt.classList.remove('gain');
-    void gt.offsetWidth;
     gt.classList.add('gain');
     setTimeout(() => gt.classList.remove('gain'), 440);
   } catch (e) {}
@@ -4767,6 +4870,10 @@ function frame() {
   /* HUD перерисовываем не чаще ~11 раз в секунду: цифра времени меняется
      раз в секунду, серия — ещё реже. Каждый кадр трогать DOM незачем */
   const t = nowMs();
+  /* профилировщик: если кадр длиннее нормы, пишем это в журнал багов.
+     По этим строкам видно, где именно телефон задыхается */
+  if (lastRafAt && t - lastRafAt > 120) dbg('slow frame ' + Math.round(t - lastRafAt) + 'ms cur=' + cur);
+  lastRafAt = t;
   if (t - lastFrameAt >= 90) {
     lastFrameAt = t;
     try { syncTime(); } catch (e) {}
@@ -4776,6 +4883,7 @@ function frame() {
 }
 
 let lastFrameAt = 0;
+let lastRafAt = 0;
 let hudStarted = false;
 
 function startHud() {
@@ -4848,7 +4956,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v39';
+const BUILD = 'v40';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -4975,6 +5083,7 @@ function bind() {
   on('#set-back', () => show('menu'));
   on('#set-sound', () => setSound(S.sound === false));
   on('#set-vibro', () => setVibro(S.vibro === false));
+  on('#set-lite', () => setLite(!S.lite));
   on('#set-reset', () => {
     const b = $('#set-reset');
     if (!b) return;
@@ -5018,6 +5127,17 @@ function boot() {
     },
     () => applyStartParam(startParam()),
     () => { if (!S.code) { S.code = genCode(); save(); } },
+    () => {
+      /* на слабом телефоне сразу лёгкая графика: там взрыв физически
+         не успевает отрисоваться, а играть надо */
+      if (S.lite === undefined) {
+        const cores = navigator.hardwareConcurrency || 8;
+        const mem = navigator.deviceMemory || 4;
+        S.lite = cores <= 4 || mem <= 3;
+        if (S.lite) { try { save(); } catch (e) {} }
+      }
+      applyLite();
+    },
     () => { if (!S.inventory.length) { S.inventory.push(makeInstance('coin')); save(); } },
     bind,
     buildGrid,
