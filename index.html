@@ -1127,7 +1127,7 @@ body.no-gifts #btn-partner{display:none!important}
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v46</div>
+    <div class="ver" id="ver">v47</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -1377,8 +1377,8 @@ window.I18N = {
     'res.showcase': 'витрина +{p}%',
 
     'store.title': 'МАГАЗИН',
-    'store.sub': 'стили за осколки, подарки за звёзды',
-    'store.subSkins': 'стили за осколки · рекорды за очки',
+    'store.sub': 'стили за осколки · рекорды за очки',
+    'store.subStars': 'стили за осколки, подарки за звёзды',
     'store.demo': '+500 ДЕМО',
     'store.note': 'оплата звёздами подключается в боте',
     'store.back': 'НАЗАД',
@@ -1602,8 +1602,8 @@ window.I18N = {
     'res.showcase': 'showcase +{p}%',
 
     'store.title': 'SHOP',
-    'store.sub': 'styles for shards, gifts for stars',
-    'store.subSkins': 'styles for shards · records for score',
+    'store.sub': 'styles for shards · records for score',
+    'store.subStars': 'styles for shards, gifts for stars',
     'store.demo': '+500 DEMO',
     'store.note': 'star payments are wired up in the bot',
     'store.back': 'BACK',
@@ -1827,8 +1827,8 @@ window.I18N = {
     'res.showcase': 'vitrina +{p}%',
 
     'store.title': 'TIENDA',
-    'store.sub': 'estilos por fragmentos, regalos por estrellas',
-    'store.subSkins': 'estilos por fragmentos · récords por puntos',
+    'store.sub': 'estilos por fragmentos · récords por puntos',
+    'store.subStars': 'estilos por fragmentos, regalos por estrellas',
     'store.demo': '+500 DEMO',
     'store.note': 'el pago con estrellas se conecta en el bot',
     'store.back': 'ATRÁS',
@@ -2029,8 +2029,8 @@ window.I18N_LANGS = [
       'set.lite': 'ЛЁГКАЯ ГРАФИКА',
       'set.lang': 'ЯЗЫК',
       'set.reset': 'СБРОСИТЬ ПРОГРЕСС',
-      'set.resetHint': 'обнулит очки, звёзды и скины',
-    'set.resetHintSkins': 'обнулит очки, осколки и скины',
+      'set.resetHint': 'обнулит очки, осколки и скины',
+    'set.resetHintStars': 'обнулит очки, звёзды и скины',
       'set.confirm': 'НАЖМИ ЕЩЁ РАЗ',
       'set.about': 'лопай группы · держи серию · чисти поле. прогресс хранится в телефоне.',
       'toast.soundOn': 'звук включён',
@@ -2085,8 +2085,8 @@ window.I18N_LANGS = [
       'set.lite': 'LIGHT GRAPHICS',
       'set.lang': 'LANGUAGE',
       'set.reset': 'RESET PROGRESS',
-      'set.resetHint': 'wipes score, stars and styles',
-    'set.resetHintSkins': 'wipes score, shards and styles',
+      'set.resetHint': 'wipes score, shards and styles',
+    'set.resetHintStars': 'wipes score, stars and styles',
       'set.confirm': 'TAP AGAIN',
       'set.about': 'pop groups · hold the combo · clear the field. progress is stored on the phone.',
       'toast.soundOn': 'sound on',
@@ -2141,8 +2141,8 @@ window.I18N_LANGS = [
       'set.lite': 'GRÁFICOS LIGEROS',
       'set.lang': 'IDIOMA',
       'set.reset': 'BORRAR PROGRESO',
-      'set.resetHint': 'borra puntos, estrellas y estilos',
-    'set.resetHintSkins': 'borra puntos, fragmentos y estilos',
+      'set.resetHint': 'borra puntos, fragmentos y estilos',
+    'set.resetHintStars': 'borra puntos, estrellas y estilos',
       'set.confirm': 'TOCA OTRA VEZ',
       'set.about': 'revienta grupos · mantén el combo · limpia el campo. el progreso se guarda en el teléfono.',
       'toast.soundOn': 'sonido activado',
@@ -2279,24 +2279,27 @@ window.I18N_LANGS = [
     ru: {
       'app.tagline': 'рви группы · держи серию · чисти поле',
       'promo.pass': '🎁 ПРОПУСК · 30 уровней бесплатно',
-      'promo.gift': '⭐ ПОДАРКИ ЗА ЗВЁЗДЫ · от 15 ⭐',
-    'promo.skins': '◈ СТИЛИ ЗА ОСКОЛКИ · четыре штуки',
+      'promo.gift': '◈ СТИЛИ ЗА ОСКОЛКИ · четыре штуки',
+    'ver.noStars': 'без звёзд',
+    'promo.giftStars': '⭐ ПОДАРКИ ЗА ЗВЁЗДЫ · от 15 ⭐',
       'promo.friend': '🤝 ПРИГЛАСИ ДРУГА · +25 ◈ тебе',
       'ads.none': 'реклама ещё не подключена — звёзды не начисляю',
     },
     en: {
       'app.tagline': 'pop groups · hold the combo · clear the field',
       'promo.pass': '🎁 PASS · 30 levels, free',
-      'promo.gift': '⭐ GIFTS FOR STARS · from 15 ⭐',
-    'promo.skins': '◈ STYLES FOR SHARDS · four to pick',
+      'promo.gift': '◈ STYLES FOR SHARDS · four to pick',
+    'ver.noStars': 'no stars',
+    'promo.giftStars': '⭐ GIFTS FOR STARS · from 15 ⭐',
       'promo.friend': '🤝 INVITE A FRIEND · +25 ◈ for you',
       'ads.none': 'ads are not connected yet — no stars granted',
     },
     es: {
       'app.tagline': 'revienta grupos · mantén el combo · limpia el campo',
       'promo.pass': '🎁 PASE · 30 niveles gratis',
-      'promo.gift': '⭐ REGALOS POR ESTRELLAS · desde 15 ⭐',
-    'promo.skins': '◈ ESTILOS POR FRAGMENTOS · cuatro',
+      'promo.gift': '◈ ESTILOS POR FRAGMENTOS · cuatro',
+    'ver.noStars': 'sin estrellas',
+    'promo.giftStars': '⭐ REGALOS POR ESTRELLAS · desde 15 ⭐',
       'promo.friend': '🤝 INVITA A UN AMIGO · +25 ◈ para ti',
       'ads.none': 'los anuncios no están conectados — no doy estrellas',
     },
@@ -4419,17 +4422,19 @@ function applyLite() {
 /* звёзды и подарки включаются одной переменной в index.html.
    Пока выключены — ни баланса звёзд, ни начислений, ни вкладки подарков */
 /* строки, у которых есть вариант без звёзд */
-const NOSTAR_TEXT = {
-  'promo.gift': 'promo.skins',
-  'store.sub': 'store.subSkins',
-  'set.resetHint': 'set.resetHintSkins'
+/* в разметке по умолчанию лежит текст без звёзд.
+   Звёздный вариант подставляется только когда звёзды включены */
+const TEXT_WITH_STARS = {
+  'promo.gift': 'promo.giftStars',
+  'store.sub': 'store.subStars',
+  'set.resetHint': 'set.resetHintStars'
 };
 
 function paintFlagsText() {
   try {
-    Object.keys(NOSTAR_TEXT).forEach(k => {
+    Object.keys(TEXT_WITH_STARS).forEach(k => {
       const el = document.querySelector('[data-i18n="' + k + '"]');
-      if (el) el.textContent = t(GIFTS_ON ? k : NOSTAR_TEXT[k]);
+      if (el) el.textContent = t(GIFTS_ON ? TEXT_WITH_STARS[k] : k);
     });
   } catch (e) {}
 }
@@ -4443,6 +4448,12 @@ function applyFlags() {
     b.classList.toggle('no-ads', !ADS_ON);
     /* без подарков магазин открывается сразу на стилях */
     if (!GIFTS_ON) storeTab = 'skins';
+    /* по бейджу версии видно, какая сборка реально открыта и в каком она режиме */
+    const ver = document.getElementById('ver');
+    if (ver) {
+      const base = String(ver.getAttribute('data-ver') || ver.textContent || '').split(' · ')[0];
+      if (base) { ver.setAttribute('data-ver', base); ver.textContent = base + (GIFTS_ON ? '' : ' · ' + t('ver.noStars')); }
+    }
   } catch (e) {}
 }
 
@@ -5076,7 +5087,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v46';
+const BUILD = 'v47';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
@@ -5261,6 +5272,7 @@ function boot() {
     () => {
       /* звёзды, подарки и реклама — по двум переменным из index.html */
       applyFlags();
+      dbg('флаги: звёзды=' + (GIFTS_ON ? 'вкл' : 'выкл') + ' реклама=' + (ADS_ON ? 'вкл' : 'выкл'));
     },
     () => { if (!S.inventory.length) { S.inventory.push(makeInstance('coin')); save(); } },
     bind,
