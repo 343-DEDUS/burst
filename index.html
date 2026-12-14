@@ -1043,7 +1043,7 @@ body.lite .cta::after{animation:none!important}
 body.lite .g-timebar.low .tm-num{animation:none}
 body.lite .banner.on{animation-duration:.4s}
 /* реклама выключена: кнопки показа нет совсем, чтобы не обещать лишнего */
-body.no-ads #res-ad{display:none}
+/* кнопка продолжения видна всегда: без рекламы она просто продолжает раунд */
 /* звёзды и подарки выключены: убираем валюту из интерфейса целиком */
 body.no-gifts .st-star,
 body.no-gifts #rw-stars,
@@ -1052,6 +1052,7 @@ body.no-gifts #tab-gifts,
 body.no-gifts .store-tabs{display:none!important}
 /* партнёрка считается от рекламы: без рекламы и звёзд её нет */
 body.no-gifts #btn-partner{display:none!important}
+
 
 </style>
 <style>
@@ -1127,7 +1128,7 @@ body.no-gifts #btn-partner{display:none!important}
     </div>
 
     <div class="menu-foot" id="menu-foot"></div>
-    <div class="ver" id="ver">v49</div>
+    <div class="ver" id="ver">v50</div>
   </section>
 
   <!-- ================= УСИЛЕНИЯ ================= -->
@@ -2347,14 +2348,23 @@ window.I18N_LANGS = [
   const add = {
     ru: {
       'res.adBoth': '📺 РЕКЛАМА · +{n} сек · ⭐ {a}/{b}',
+    'res.adContinue': '📺 РЕКЛАМА · +{n} сек',
+    'res.contFree': 'ПРОДОЛЖИТЬ · +{n} сек',
+    'res.contFreeUsed': 'ПРОДОЛЖЕНИЕ ПОТРАЧЕНО',
       'toast.adView': 'показ засчитан · до звезды {a}',
     },
     en: {
       'res.adBoth': '📺 WATCH AD · +{n} sec · ⭐ {a}/{b}',
+    'res.adContinue': '📺 WATCH AD · +{n} sec',
+    'res.contFree': 'CONTINUE · +{n} sec',
+    'res.contFreeUsed': 'CONTINUE ALREADY USED',
       'toast.adView': 'view counted · {a} to a star',
     },
     es: {
       'res.adBoth': '📺 ANUNCIO · +{n} s · ⭐ {a}/{b}',
+    'res.adContinue': '📺 ANUNCIO · +{n} s',
+    'res.contFree': 'SEGUIR · +{n} s',
+    'res.contFreeUsed': 'SEGUIR YA USADO',
       'toast.adView': 'visto · faltan {a}',
     },
   };
@@ -3840,6 +3850,14 @@ function adResultAd() {
   dbg('ad-tap cur=' + cur + ' adUsed=' + adUsed + ' contUsed=' + run.contUsed);
   if (adUsed || cur !== 'result' || !lastResult) { dbg('ad-tap: отказ'); return false; }
   if (pendingAd) { dbg('ad-tap: показ уже идёт'); return false; }
+  /* рекламы нет — продолжение всё равно работает, просто без показа */
+  if (!ADS_ON) {
+    if (run.contUsed) { dbg('ad-tap: продолжение уже было'); toast(t('res.contFreeUsed')); return false; }
+    adUsed = 1;
+    dbg('ad-tap: рекламы нет, продолжаю бесплатно');
+    resumeRun(CONTINUE_SEC);
+    return true;
+  }
   pendingAd = true;
   const btn = $('#res-ad');
   if (btn) btn.disabled = true;
@@ -3881,10 +3899,16 @@ function paintAdTokens() {
   const ad = $('#res-ad');
   if (!ad) return;
   const p = adProgress();
-  /* одна кнопка на всё: показ + продолжение + копилка звёзд */
-  ad.textContent = run.contUsed
-    ? t('res.adStarBtn', { a: p.left, b: p.total })
-    : t('res.adBoth', { n: CONTINUE_SEC, a: p.left, b: p.total });
+  /* три режима: со звёздами, с рекламой без звёзд, вообще без рекламы */
+  if (GIFTS_ON && ADS_ON) {
+    ad.textContent = run.contUsed
+      ? t('res.adStarBtn', { a: p.left, b: p.total })
+      : t('res.adBoth', { n: CONTINUE_SEC, a: p.left, b: p.total });
+  } else if (ADS_ON) {
+    ad.textContent = run.contUsed ? t('res.contFreeUsed') : t('res.adContinue', { n: CONTINUE_SEC });
+  } else {
+    ad.textContent = run.contUsed ? t('res.contFreeUsed') : t('res.contFree', { n: CONTINUE_SEC });
+  }
 }
 
 function adProgress() {
@@ -4477,7 +4501,6 @@ function applyFlags() {
     if (!b || !b.classList) return;
     b.classList.toggle('no-gifts', !GIFTS_ON);
     paintFlagsText();
-    b.classList.toggle('no-ads', !ADS_ON);
     /* без подарков магазин открывается сразу на стилях */
     if (!GIFTS_ON) storeTab = 'skins';
     /* по бейджу версии видно, какая сборка реально открыта и в каком она режиме */
@@ -5119,7 +5142,7 @@ function startHud() {
 }
 
 /* видимая метка сборки: по ней сразу понятно, свежая ли страница открыта */
-const BUILD = 'v49';
+const BUILD = 'v50';
 
 function checkDom() {
   const need = ['#score', '#chain', '#chain-fill', '#g-time', '#time-n', '#time-clock', '#board'];
